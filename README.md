@@ -88,7 +88,7 @@ ai-short-video-factory/
 ## Cài đặt & Chạy thử trong 3 phút
 
 ### Yêu cầu công cụ nền (miễn phí, cài 1 lần)
-- **Python 3.10 – 3.12**
+- **Python 3.10 – 3.12** (macOS: xem mục Apple Silicon bên dưới)
 - **Node.js 20+**
 - **FFmpeg** (đã thêm vào biến môi trường `PATH`, hoặc cấu hình qua biến `FFMPEG_PATH` / `FFPROBE_PATH`)
 
@@ -102,6 +102,27 @@ cd template
 npm install
 cd ..
 ```
+
+### Cài trên macOS Apple Silicon (đã kiểm chứng trên Mac M4, macOS 27, 16 GB RAM)
+Python hệ thống của macOS là 3.9 — **quá cũ** (`vieneu` dùng cú pháp `match`, cần ≥ 3.10). Dùng venv riêng trong repo, không cần sudo:
+```bash
+# FFmpeg + Node (Homebrew)
+brew install ffmpeg node
+
+# Python 3.12 + venv cục bộ (.venv đã nằm trong .gitignore)
+# Có thể dùng uv (https://docs.astral.sh/uv/) hoặc python3.12 từ Homebrew:
+uv venv --python 3.12 .venv
+uv pip install --python .venv/bin/python -r pipeline/requirements.txt
+
+npm --prefix template install
+npm --prefix template run typecheck
+
+.venv/bin/python pipeline/run_batch.py --input examples/sample_episode.json
+```
+- Lần chạy đầu tự tải model về cache HuggingFace (`~/.cache/huggingface`, đổi bằng `HF_HOME`):
+  VieNeu-TTS v3 Turbo ~988 MB + bộ mã hoá âm thanh ~173 MB + faster-whisper `small` ~927 MB. Không cần khoá API; `HF_TOKEN` chỉ để tải nhanh hơn.
+- Không cần GPU: TTS chạy ONNX trên CPU; Whisper chạy CPU int8 (có thể thử `--device mps --compute-type float16`).
+- Phông chữ: Remotion chỉ thấy phông đã cài hoặc phông khai báo trong `THEME.fontFaces` (file đặt ở `template/public/fonts/`). Phông không có sẽ âm thầm rơi về phông hệ thống.
 
 ### Bước 2 · Chạy thử ví dụ mẫu có sẵn
 ```bash
