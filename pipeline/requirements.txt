@@ -2,3 +2,4 @@ vieneu>=3.8.0
 soundfile>=0.12.1
 faster-whisper>=1.1.0
 numpy>=1.26.0
+fonttools>=4.50.0

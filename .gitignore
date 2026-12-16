@@ -26,3 +26,4 @@ template/public/voice_*.mp3
 template/public/bgm.mp3
 .DS_Store
 Thumbs.db
+.tools/

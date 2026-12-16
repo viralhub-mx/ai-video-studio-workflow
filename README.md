@@ -18,7 +18,7 @@ Thay vì một đoạn code làm video cứng nhắc, kho này được thiết 
    - **Khâu 2 · Viết kịch bản & Khử văn AI:** Viết kịch bản `.json`, lọc mùi văn AI cho tự nhiên như người thật nói chuyện (tham chiếu `blader/humanizer`), có vai Phản biện (Critic) chấm độc lập `≥ 85/100`.
    - **Khâu 3 · Phòng Đạo cụ & Tư liệu (100% Asset Pack + Asset QA):**
      - Gom đủ ảnh chụp thật / logo thật sạch watermark (Pixabay, Pexels, Unsplash, Pinterest).
-     - Thu giọng AI **VieNeu-TTS** (48kHz ấm áp, cấm cắt cụt tiếng) hoặc dùng giọng thu thật của bạn.
+     - Thu giọng AI **ElevenLabs** (mặc định, có mốc từng chữ) hoặc **VieNeu-TTS** offline (48kHz, dự phòng), hoặc dùng giọng thu thật của bạn.
      - Chạy **Whisper (`faster-whisper`)** qua `pipeline/transcribe_words.py` để đo mốc thời gian **chính xác tới từng chữ (mili-giây)**.
      - Chuẩn bị nhạc nền thật không bản quyền (**Pixabay Music**) và tiếng động phòng thu CC0 (**`wyzowl/sfx-kit`**).
    - **Khâu 4 · Dựng hình mặc định bằng Remotion + Whisper & Đóng gói FFmpeg:**
@@ -94,7 +94,7 @@ ai-short-video-factory/
 
 ### Bước 1 · Cài thư viện
 ```bash
-# 1. Cài thư viện Python (VieNeu-TTS + faster-whisper + xử lý âm thanh)
+# 1. Cài thư viện Python (VieNeu-TTS dự phòng + faster-whisper + fontTools + xử lý âm thanh)
 pip install -r pipeline/requirements.txt
 
 # 2. Cài thư viện cho Khuôn đúc Remotion
@@ -104,25 +104,47 @@ cd ..
 ```
 
 ### Cài trên macOS Apple Silicon (đã kiểm chứng trên Mac M4, macOS 27, 16 GB RAM)
-Python hệ thống của macOS là 3.9 — **quá cũ** (`vieneu` dùng cú pháp `match`, cần ≥ 3.10). Dùng venv riêng trong repo, không cần sudo:
+Python hệ thống của macOS là 3.9 — **quá cũ** (`vieneu` dùng cú pháp `match`, cần ≥ 3.10). Mọi thứ cài **ngay trong thư mục repo**, không sudo, không cài global:
+
+| Thư mục (đã .gitignore) | Nội dung |
+|---|---|
+| `.tools/bin/uv` | Bản `uv` độc lập (tải từ https://github.com/astral-sh/uv/releases, `uv-aarch64-apple-darwin.tar.gz`) |
+| `.tools/python/` | CPython 3.12 do uv quản lý (`UV_PYTHON_INSTALL_DIR`) |
+| `.tools/uv-cache/` | Cache gói của uv (`UV_CACHE_DIR`) |
+| `.venv/` | Môi trường Python của dự án (trỏ vào `.tools/python`) |
+
 ```bash
-# FFmpeg + Node (Homebrew)
+# FFmpeg + Node 20+ (Homebrew) — nếu máy chưa có
 brew install ffmpeg node
 
-# Python 3.12 + venv cục bộ (.venv đã nằm trong .gitignore)
-# Có thể dùng uv (https://docs.astral.sh/uv/) hoặc python3.12 từ Homebrew:
-uv venv --python 3.12 .venv
-uv pip install --python .venv/bin/python -r pipeline/requirements.txt
+# Python 3.12 + venv cục bộ
+export UV_PYTHON_INSTALL_DIR="$PWD/.tools/python" UV_CACHE_DIR="$PWD/.tools/uv-cache"
+.tools/bin/uv venv --python 3.12 .venv
+.tools/bin/uv pip install --python .venv/bin/python -r pipeline/requirements.txt
 
 npm --prefix template install
 npm --prefix template run typecheck
+.venv/bin/python -m unittest discover -s pipeline/tests -v
 
+# Giọng mặc định ElevenLabs (cần khoá) — hoặc thêm --tts-engine vieneu để chạy offline
 .venv/bin/python pipeline/run_batch.py --input examples/sample_episode.json
 ```
-- Lần chạy đầu tự tải model về cache HuggingFace (`~/.cache/huggingface`, đổi bằng `HF_HOME`):
-  VieNeu-TTS v3 Turbo ~988 MB + bộ mã hoá âm thanh ~173 MB + faster-whisper `small` ~927 MB. Không cần khoá API; `HF_TOKEN` chỉ để tải nhanh hơn.
-- Không cần GPU: TTS chạy ONNX trên CPU; Whisper chạy CPU int8 (có thể thử `--device mps --compute-type float16`).
-- Phông chữ: Remotion chỉ thấy phông đã cài hoặc phông khai báo trong `THEME.fontFaces` (file đặt ở `template/public/fonts/`). Phông không có sẽ âm thầm rơi về phông hệ thống.
+- Lần đầu dùng VieNeu/Whisper sẽ tải model về cache HuggingFace (`~/.cache/huggingface`, đổi bằng `HF_HOME`):
+  VieNeu-TTS v3 Turbo ~988 MB + bộ mã hoá âm thanh ~173 MB + faster-whisper `small` ~927 MB. `HF_TOKEN` chỉ để tải nhanh hơn.
+- Không cần GPU: VieNeu chạy ONNX trên CPU; Whisper chạy CPU int8 (có thể thử `--device mps --compute-type float16`).
+- Phông chữ: Remotion chỉ thấy phông đã cài hoặc phông khai báo trong `THEME.fontFaces` (file trong `template/public/fonts/`, xem README ở đó). Kiểm dấu tiếng Việt: `.venv/bin/python pipeline/check_font_glyphs.py template/public/fonts/*.ttf`.
+
+### Giọng đọc: ElevenLabs (mặc định) và VieNeu (dự phòng)
+| | ElevenLabs | VieNeu-TTS |
+|---|---|---|
+| Chọn | mặc định (`--tts-engine elevenlabs`) | `--tts-engine vieneu --voice "Hải Đăng"` |
+| Cần | `ELEVENLABS_API_KEY`, `ELEVENLABS_VOICE_ID` (hoặc `--voice-id`) | model ~1.1 GB tải lần đầu, chạy offline |
+| Mốc từng chữ | lấy từ endpoint `with-timestamps` (không cần Whisper) | chạy Whisper sau khi thu giọng |
+| Tuỳ chọn | `ELEVENLABS_MODEL_ID` (mặc định `eleven_v4`), `ELEVENLABS_OUTPUT_FORMAT` (mặc định `mp3_44100_128`) | `--tts-mode v3turbo\|v3nano` |
+
+- Khoá API chỉ đặt bằng biến môi trường lúc chạy — **không ghi vào repo, kịch bản `.json` hay log**. Thiếu khoá → script dừng (mã 2) và gợi ý `--tts-engine vieneu`.
+- Lưu ý tài liệu ElevenLabs: `eleven_multilingual_v2` **không** có tiếng Việt; `eleven_v4`, `eleven_v3`, `eleven_flash_v2_5` có (`vi`).
+- Mỗi tập xuất thêm `<id>_words.json` (mốc tuyệt đối từng chữ) cạnh video. `--words whisper` buộc dùng Whisper; `--words none` bỏ qua.
 
 ### Bước 2 · Chạy thử ví dụ mẫu có sẵn
 ```bash
