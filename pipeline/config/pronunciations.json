@@ -1,0 +1,6 @@
+{
+  "_ghi_chu": "Thay chữ trước khi gửi TTS để đọc đúng. Khớp theo ranh giới từ, không phân biệt hoa thường. Khoá ('from') phải là 1 từ (không chứa khoảng trắng). Phụ đề và chữ trên hình vẫn dùng văn bản gốc.",
+  "rules": [
+    { "from": "Ecom", "to": "E-com" }
+  ]
+}

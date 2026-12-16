@@ -10,8 +10,9 @@ Quy trình tối ưu 2 pha:
            đủ 3 thẻ màu bt709 + cân âm lượng -14.5 LUFS) → Tự chụp 1 Ảnh lưới 9 khung QC.
 
 Cách dùng:
-  # ElevenLabs (cần ELEVENLABS_API_KEY + ELEVENLABS_VOICE_ID trong môi trường)
-  python pipeline/run_batch.py --input examples/sample_episode.json
+  # ElevenLabs (giọng/model/tốc độ theo pipeline/config/tts.json; khoá ELEVENLABS_API_KEY
+  # lấy từ môi trường hoặc --env-file, không bao giờ in ra)
+  python pipeline/run_batch.py --input examples/sample_episode.json --env-file /đường/dẫn/secrets.env
   # VieNeu offline (không cần khoá)
   python pipeline/run_batch.py --input workspace/01_drafts/ --tts-engine vieneu --voice "Hải Đăng" --speed 0.97
 """
@@ -27,6 +28,9 @@ import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from text_prep import (  # noqa: E402
+    DEFAULT_TTS_CONFIG, apply_pronunciations, load_env_file, load_pronunciations, load_tts_config, remap_words,
+)
 from tts_engines import ElevenLabsTTS, TTSConfigError, VieNeuTTS, shift_words  # noqa: E402
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
@@ -88,15 +92,20 @@ def main() -> None:
     parser = argparse.ArgumentParser(description="AI Short Video Factory — Batch Producer")
     parser.add_argument("--input", required=True, help="File .json hoặc thư mục chứa các file kịch bản .json")
     parser.add_argument("--output-root", default=str(DEFAULT_OUT_ROOT), help="Thư mục gốc lưu bản nháp")
-    parser.add_argument("--tts-engine", choices=["elevenlabs", "vieneu"], default="elevenlabs",
-                        help="Động cơ giọng đọc: elevenlabs (mặc định, cần khoá API) | vieneu (offline, dự phòng)")
-    parser.add_argument("--voice-id", default=None, help="voice_id ElevenLabs (mặc định đọc ELEVENLABS_VOICE_ID)")
-    parser.add_argument("--voice", default="Hải Đăng", help="Tên giọng preset của VieNeu-TTS (chỉ dùng với --tts-engine vieneu)")
+    parser.add_argument("--config", default=str(DEFAULT_TTS_CONFIG), help="File cấu hình giọng (mặc định pipeline/config/tts.json)")
+    parser.add_argument("--env-file", default=None,
+                        help="File KEY=VALUE chứa ELEVENLABS_API_KEY; chỉ nạp biến ELEVENLABS_*, không in giá trị")
+    parser.add_argument("--tts-engine", choices=["elevenlabs", "vieneu"], default=None,
+                        help="Động cơ giọng đọc: elevenlabs (mặc định theo tts.json, cần khoá API) | vieneu (offline, dự phòng)")
+    parser.add_argument("--voice-id", default=None, help="voice_id ElevenLabs (ghi đè tts.json / ELEVENLABS_VOICE_ID)")
+    parser.add_argument("--voice", default=None, help="Tên giọng preset của VieNeu-TTS (chỉ dùng với --tts-engine vieneu)")
     parser.add_argument("--words", choices=["auto", "whisper", "none"], default="auto",
                         help="Mốc từng chữ: auto = dùng mốc ElevenLabs, thiếu thì chạy Whisper; whisper = luôn Whisper; none = bỏ qua")
     parser.add_argument("--whisper-model", default="small", help="Model Whisper khi cần dự phòng")
-    parser.add_argument("--speed", type=float, default=0.97, help="Tốc độ đọc (khuyên dùng 0.95 - 1.00)")
-    parser.add_argument("--tts-mode", default="v3turbo", help="Chế độ VieNeu-TTS: v3turbo (mặc định, 48 kHz) hoặc v3nano (24 kHz, cho máy yếu)")
+    parser.add_argument("--speed", type=float, default=None,
+                        help="Hệ số tốc độ hậu kỳ FFmpeg atempo (giữ cao độ). Mặc định speed_factor trong tts.json "
+                             "(ElevenLabs 1.10 vì eleven_v4 bỏ qua voice_settings.speed; VieNeu 0.97)")
+    parser.add_argument("--tts-mode", default=None, help="Chế độ VieNeu-TTS: v3turbo (48 kHz) hoặc v3nano (24 kHz, cho máy yếu)")
     parser.add_argument("--concurrency", type=int, default=4, help="Số luồng dựng hình Remotion")
     args = parser.parse_args()
 
@@ -116,14 +125,32 @@ def main() -> None:
     # ============================================================
     # PHA 1: THU TOÀN BỘ GIỌNG ĐỌC CẢ LÔ TRƯỚC (KHI CPU CÒN MÁT)
     # ============================================================
+    if args.env_file:
+        loaded = load_env_file(Path(args.env_file))
+        print(f"Đã nạp từ --env-file: {', '.join(loaded) or '(không có biến ELEVENLABS_* mới)'}")
+    cfg = load_tts_config(Path(args.config))
+    engine = args.tts_engine or cfg.get("engine", "elevenlabs")
+    eng_cfg = cfg.get(engine, {})
+    speed = args.speed if args.speed is not None else float(eng_cfg.get("speed_factor", 1.0))
+    pron_rules = load_pronunciations(cfg.get("pronunciations_file"))
+    print(f"Bảng phát âm: {len(pron_rules)} mục | Tốc độ hậu kỳ atempo={speed:.2f}")
+
     t0 = time.time()
     try:
-        if args.tts_engine == "elevenlabs":
-            tts = ElevenLabsTTS(voice_id=args.voice_id)
+        if engine == "elevenlabs":
+            tts = ElevenLabsTTS(
+                voice_id=args.voice_id or eng_cfg.get("voice_id"),
+                model_id=eng_cfg.get("model_id"),
+                output_format=eng_cfg.get("output_format"),
+                voice_settings=eng_cfg.get("voice_settings"),
+                language_code=eng_cfg.get("language_code", "vi"),
+            )
             print(f"=== [PHA 1/2] ElevenLabs {tts!r} cho {len(input_files)} tập ===")
         else:
-            print(f"=== [PHA 1/2] Nạp VieNeu-TTS ({args.voice}, {args.tts_mode}) cho {len(input_files)} tập ===")
-            tts = VieNeuTTS(voice=args.voice, mode=args.tts_mode)
+            voice = args.voice or eng_cfg.get("voice", "Hải Đăng")
+            mode = args.tts_mode or eng_cfg.get("mode", "v3turbo")
+            print(f"=== [PHA 1/2] Nạp VieNeu-TTS ({voice}, {mode}) cho {len(input_files)} tập ===")
+            tts = VieNeuTTS(voice=voice, mode=mode)
             print(f"Đã nạp giọng đọc ({tts.sample_rate} Hz) trong {time.time() - t0:.1f}s")
     except TTSConfigError as e:
         print(f"LỖI CẤU HÌNH GIỌNG: {e}")
@@ -157,7 +184,10 @@ def main() -> None:
 
         ep_words: list[dict] = []
         words_complete = True
-        all_lines = [ln["tts"] for sc in ep["scenes"] for ln in sc.get("lines", [])]
+        # Văn bản gửi TTS đã qua bảng phát âm; phụ đề (cap) và chữ trên hình giữ nguyên văn bản gốc.
+        prepared_lines = [apply_pronunciations(ln["tts"], pron_rules)
+                          for sc in ep["scenes"] for ln in sc.get("lines", [])]
+        all_lines = [p.tts_text for p in prepared_lines]
 
         for sc in ep["scenes"]:
             sc_start = round(cursor, 3)
@@ -166,8 +196,9 @@ def main() -> None:
             for li_idx, line in enumerate(lines):
                 idx += 1
                 clean_wav = tmp_dir / f"line_{idx:02d}_clean.wav"
+                prepared = prepared_lines[idx - 1]
                 res = tts.synth(
-                    line["tts"],
+                    prepared.tts_text,
                     tmp_dir / f"line_{idx:02d}_raw",
                     previous_text=all_lines[idx - 2] if idx >= 2 else None,
                     next_text=all_lines[idx] if idx < len(all_lines) else None,
@@ -175,14 +206,16 @@ def main() -> None:
                 raw_wav = res.audio_path
 
                 raw_dur = get_duration(ffprobe, raw_wav)
-                target_dur = raw_dur / args.speed
+                target_dur = raw_dur / speed
                 fade_out_start = max(0.05, target_dur - 0.025)
                 # KHÔNG dùng silenceremove để giữ trọn âm cuối ấm áp
-                af = f"atempo={args.speed:.2f},afade=t=in:st=0:d=0.015,afade=t=out:st={fade_out_start:.3f}:d=0.025"
+                af = f"atempo={speed:.2f},afade=t=in:st=0:d=0.015,afade=t=out:st={fade_out_start:.3f}:d=0.025"
                 run_cmd([ffmpeg, "-y", "-i", str(raw_wav), "-af", af, "-ar", "48000", "-ac", "1", str(clean_wav)])
                 dur = get_duration(ffprobe, clean_wav)
-                if res.words:
-                    ep_words.extend(shift_words(res.words, cursor, args.speed))
+                line_words = remap_words(res.words, prepared)
+                if line_words:
+                    # Mốc API tính trên audio gốc → chia cho hệ số atempo rồi cộng vị trí câu trong tập.
+                    ep_words.extend(shift_words(line_words, cursor, speed))
                 else:
                     words_complete = False
 
@@ -264,6 +297,8 @@ def main() -> None:
             "tts_sec": tts_sec,
         })
 
+    if hasattr(tts, "chars_sent"):
+        print(f"  [TTS] Đã gửi {tts.chars_sent} ký tự văn bản tới {tts.name} (chưa tính previous_text/next_text)")
     # Giải phóng bộ nhớ TTS trước khi dựng hình Remotion
     if hasattr(tts, "close"):
         tts.close()

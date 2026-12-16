@@ -1,0 +1,24 @@
+{
+  "_ghi_chu": "Cấu hình giọng mặc định (Sếp chốt tạm 2026-12-16). Biến môi trường ghi đè: ELEVENLABS_VOICE_ID, ELEVENLABS_MODEL_ID, ELEVENLABS_OUTPUT_FORMAT, ELEVENLABS_SPEED_FACTOR, ELEVENLABS_VOICE_SETTINGS (JSON). KHÔNG ghi khoá API vào file này.",
+  "engine": "elevenlabs",
+  "elevenlabs": {
+    "voice_id": "ueSxRO0nLF1bj93J2hVt",
+    "voice_name": "Trung Caha",
+    "model_id": "eleven_v4",
+    "language_code": "vi",
+    "output_format": "mp3_44100_192",
+    "voice_settings": {
+      "stability": 0.65,
+      "similarity_boost": 0.8,
+      "style": 0.05,
+      "use_speaker_boost": true
+    },
+    "speed_factor": 1.10
+  },
+  "vieneu": {
+    "voice": "Hải Đăng",
+    "mode": "v3turbo",
+    "speed_factor": 0.97
+  },
+  "pronunciations_file": "pronunciations.json"
+}

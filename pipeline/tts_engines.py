@@ -8,9 +8,9 @@ tts_engines.py — Các động cơ giọng đọc cho run_batch.py.
 
 Cấu hình ElevenLabs qua biến môi trường (KHÔNG ghi khoá vào repo, log hay file kịch bản):
   ELEVENLABS_API_KEY       bắt buộc — khoá API
-  ELEVENLABS_VOICE_ID      bắt buộc (hoặc --voice-id) — mã giọng
+  ELEVENLABS_VOICE_ID      mã giọng (run_batch lấy mặc định từ pipeline/config/tts.json)
   ELEVENLABS_MODEL_ID      tuỳ chọn, mặc định eleven_v4
-  ELEVENLABS_OUTPUT_FORMAT tuỳ chọn, mặc định mp3_44100_128 (dùng được mọi gói)
+  ELEVENLABS_OUTPUT_FORMAT tuỳ chọn (run_batch: theo tts.json; lớp này mặc định mp3_44100_128)
   ELEVENLABS_BASE_URL      tuỳ chọn, mặc định https://api.elevenlabs.io
 """
 from __future__ import annotations
@@ -143,6 +143,7 @@ class ElevenLabsTTS:
         self._post = http_post or _urllib_post
         self.timeout = timeout
         self.max_retries = max_retries
+        self.chars_sent = 0  # số ký tự `text` đã gửi thành công (để theo dõi hạn mức)
 
     def __repr__(self) -> str:  # không bao giờ in khoá
         return f"ElevenLabsTTS(voice_id={self.voice_id!r}, model_id={self.model_id!r}, api_key=***)"
@@ -201,6 +202,7 @@ class ElevenLabsTTS:
         except (ValueError, KeyError, TypeError) as e:
             raise TTSRequestError(f"Phản hồi ElevenLabs sai dạng: {e}") from e
 
+        self.chars_sent += len(text)
         out_path = Path(str(out_stem) + self.audio_ext)
         out_path.write_bytes(audio)
         words = alignment_to_words(data.get("alignment")) or alignment_to_words(data.get("normalized_alignment"))
