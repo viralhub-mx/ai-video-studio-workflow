@@ -86,6 +86,7 @@ def main() -> None:
     parser.add_argument("--output-root", default=str(DEFAULT_OUT_ROOT), help="Thư mục gốc lưu bản nháp")
     parser.add_argument("--voice", default="Hải Đăng", help="Tên giọng preset của VieNeu-TTS")
     parser.add_argument("--speed", type=float, default=0.97, help="Tốc độ đọc (khuyên dùng 0.95 - 1.00)")
+    parser.add_argument("--tts-mode", default="v3turbo", help="Chế độ VieNeu-TTS: v3turbo (mặc định, 48 kHz) hoặc v3nano (24 kHz, cho máy yếu)")
     parser.add_argument("--concurrency", type=int, default=4, help="Số luồng dựng hình Remotion")
     args = parser.parse_args()
 
@@ -107,8 +108,9 @@ def main() -> None:
     # ============================================================
     print(f"=== [PHA 1/2] Nạp VieNeu-TTS ({args.voice}) cho {len(input_files)} tập ===")
     t0 = time.time()
-    tts = Vieneu()
-    print(f"Đã nạp giọng đọc trong {time.time() - t0:.1f}s")
+    tts = Vieneu(mode=args.tts_mode)
+    tts_sr = int(getattr(tts, "sample_rate", 48000))
+    print(f"Đã nạp giọng đọc ({args.tts_mode}, {tts_sr} Hz) trong {time.time() - t0:.1f}s")
 
     prepared_jobs = []
 
@@ -145,7 +147,9 @@ def main() -> None:
                 raw_wav = tmp_dir / f"line_{idx:02d}_raw.wav"
                 clean_wav = tmp_dir / f"line_{idx:02d}_clean.wav"
                 audio = tts.infer(line["tts"], voice=args.voice)
-                sf.write(str(raw_wav), audio, 48000)
+                # Ghi đúng tần số mẫu của engine (v3turbo = 48 kHz, v3nano = 24 kHz);
+                # ghi cứng 48000 sẽ làm giọng 24 kHz bị nhanh gấp đôi, méo cao độ.
+                sf.write(str(raw_wav), audio, tts_sr)
 
                 raw_dur = get_duration(ffprobe, raw_wav)
                 target_dur = raw_dur / args.speed

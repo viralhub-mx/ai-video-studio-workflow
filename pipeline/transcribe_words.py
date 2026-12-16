@@ -34,12 +34,14 @@ def main():
     parser.add_argument("output", help="Path to output JSON file")
     parser.add_argument("--model", default="small", help="Whisper model: tiny, base, small, medium, large-v3-turbo")
     parser.add_argument("--language", default="vi", help="Language code (e.g. vi, en)")
+    parser.add_argument("--device", default="cpu", help="cpu (mặc định, int8) | mps (Apple Silicon, dùng với --compute-type float16) | cuda | auto")
+    parser.add_argument("--compute-type", default="int8", help="int8 (mặc định cho CPU) | float16 | ...")
     parser.add_argument("--prompt", default="", help="Optional initial prompt with domain terms / brand names")
     args = parser.parse_args()
 
     t0 = time.time()
-    print(f"[Whisper] Loading model '{args.model}' (CPU int8)...")
-    model = WhisperModel(args.model, device="cpu", compute_type="int8", cpu_threads=os.cpu_count() or 4)
+    print(f"[Whisper] Loading model '{args.model}' ({args.device} {args.compute_type})...")
+    model = WhisperModel(args.model, device=args.device, compute_type=args.compute_type, cpu_threads=os.cpu_count() or 4)
     print(f"[Whisper] Model loaded in {time.time() - t0:.1f}s. Decoding & transcribing: {args.audio}")
 
     t1 = time.time()
