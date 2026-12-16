@@ -225,11 +225,13 @@ def main() -> None:
                     "start": round(cursor, 3),
                     "end": round(cursor + dur, 3),
                     "hideCaption": bool(line.get("hideCaption", False)),
+                    "pose": line.get("pose"),  # tư thế linh vật (khuôn "stack")
                 })
                 concat_files.append(clean_wav)
                 cursor += dur
 
-                pause_sec = 0.35 if li_idx < len(lines) - 1 else float(sc.get("pause_after", 0.65))
+                line_gap = float(ep.get("line_gap", 0.35))
+                pause_sec = line_gap if li_idx < len(lines) - 1 else float(sc.get("pause_after", 0.65))
                 sil_wav = tmp_dir / f"sil_{idx:02d}.wav"
                 run_cmd([ffmpeg, "-y", "-f", "lavfi", "-i", "anullsrc=r=48000:cl=mono", "-t", f"{pause_sec:.3f}", str(sil_wav)])
                 concat_files.append(sil_wav)
@@ -246,6 +248,7 @@ def main() -> None:
                 "data": sc.get("data", {}),
                 "captions": sc_caps,
                 "sfx": sc.get("sfx", "none"),
+                "pose": sc.get("pose"),
             })
 
         list_txt = tmp_dir / "concat.txt"
@@ -279,6 +282,11 @@ def main() -> None:
         props_path = ep_dir / f"{ep_id}_rendered_props.json"
         with open(props_path, "w", encoding="utf-8") as f:
             json.dump({
+                # Khuôn dựng: "classic" (mặc định) hoặc "stack"; theme "light" | "navy" (khuôn stack).
+                "style": ep.get("style", "classic"),
+                "theme": ep.get("theme", "light"),
+                "seriesLabel": ep.get("seriesLabel"),
+                "mascot": ep.get("mascot"),
                 "audioFile": audio_name,
                 "hasBgm": has_bgm,
                 "totalDuration": total_dur,

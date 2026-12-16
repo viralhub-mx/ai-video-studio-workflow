@@ -69,3 +69,75 @@ export const THEME = {
     captionBottom: 455,
   },
 };
+
+/**
+ * Bảng màu cho khuôn dựng "stack" (thẻ chồng + phụ đề giữa + linh vật).
+ * Chọn qua kịch bản JSON: "theme": "light" | "navy". Mọi màu lấy từ BRAND.
+ */
+export type StackPalette = {
+  bg: string;
+  grid: string;
+  cardBg: string;
+  cardBorder: string;
+  ink: string; // chữ chính trên thẻ
+  muted: string; // chữ phụ trên thẻ
+  accent: string; // số thứ tự, nhãn, viền nhấn
+  accentInk: string; // chữ trên nền accent
+  emphasis: string; // nhấn mạnh (vàng)
+  emphasisInk: string; // chữ trên nền vàng
+  captionInk: string; // phụ đề giữa
+  captionHl: string; // từ khoá trong phụ đề
+  captionHlBg: string; // nền "bút dạ" sau từ khoá (trong suốt nếu không dùng)
+  shadow: string;
+};
+
+export const STACK_THEMES: Record<'light' | 'navy', StackPalette> = {
+  // Nền sáng mới: xanh nhạt #d0e2f3, nhấn #0570d0 / #042d84, nhấn mạnh #ffd040.
+  light: {
+    bg: BRAND.sky,
+    grid: 'rgba(4, 45, 132, 0.06)',
+    cardBg: '#FFFFFF',
+    cardBorder: 'rgba(4, 45, 132, 0.12)',
+    ink: BRAND.navy,
+    muted: 'rgba(4, 45, 132, 0.72)',
+    accent: BRAND.blue,
+    accentInk: '#FFFFFF',
+    emphasis: BRAND.yellow,
+    emphasisInk: BRAND.navy,
+    captionInk: BRAND.navy,
+    captionHl: BRAND.blue,
+    // Vàng trên nền sáng thiếu tương phản nếu làm màu chữ → dùng làm vệt bút dạ phía sau.
+    captionHlBg: 'rgba(255, 208, 64, 0.55)',
+    shadow: '0 18px 40px rgba(4, 45, 132, 0.16)',
+  },
+  // Nền xanh đậm (giữ nhận diện cũ).
+  navy: {
+    bg: BRAND.navy,
+    grid: 'rgba(208, 226, 243, 0.07)',
+    cardBg: '#FFFFFF',
+    cardBorder: 'rgba(208, 226, 243, 0.25)',
+    ink: BRAND.navy,
+    muted: 'rgba(4, 45, 132, 0.72)',
+    accent: BRAND.blue,
+    accentInk: '#FFFFFF',
+    emphasis: BRAND.yellow,
+    emphasisInk: BRAND.navy,
+    captionInk: '#FFFFFF',
+    captionHl: BRAND.yellow,
+    captionHlBg: 'transparent',
+    shadow: '0 22px 48px rgba(0, 0, 0, 0.40)',
+  },
+};
+
+// Âm thanh khuôn "stack": tiếng động CC0 từ wyzowl/sfx-kit (template/public/sfx/, ghi công trong README ở đó).
+// Mức nhỏ để nằm dưới giọng đọc.
+export const STACK_SFX = {
+  swipe: { file: 'sfx/swipe-medium-firm.wav', volume: 0.35 },
+  pop: { file: 'sfx/pop-medium-in.wav', volume: 0.25 },
+  countup: { file: 'sfx/data-countup-medium.wav', volume: 0.30 },
+  land: { file: 'sfx/data-number-land.wav', volume: 0.35 },
+  ding: { file: 'sfx/tone-ding-mid.wav', volume: 0.30 },
+  shimmer: { file: 'sfx/shimmer-short-soft.wav', volume: 0.25 },
+} as const;
+export type StackSfxName = keyof typeof STACK_SFX;
+
