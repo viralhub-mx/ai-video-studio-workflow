@@ -12,6 +12,8 @@ import {
 import { THEME } from './theme';
 
 const C = THEME.colors;
+// Kiểu chữ tiêu đề (Oswald) dùng chung cho tiêu đề, số liệu lớn, câu chốt.
+const H: React.CSSProperties = { fontFamily: THEME.headingFontFamily, fontWeight: THEME.headingFontWeight };
 
 export interface CaptionPhrase {
   text: string;
@@ -56,10 +58,10 @@ const CanvasBackground: React.FC = () => (
       backgroundColor: C.bg,
       backgroundImage: THEME.canvas.showGraphGrid
         ? [
-            'linear-gradient(to right, rgba(255,255,255,0.09) 1px, transparent 1px)',
-            'linear-gradient(to bottom, rgba(255,255,255,0.09) 1px, transparent 1px)',
-            'linear-gradient(to right, rgba(255,255,255,0.038) 1px, transparent 1px)',
-            'linear-gradient(to bottom, rgba(255,255,255,0.038) 1px, transparent 1px)',
+            `linear-gradient(to right, ${THEME.canvas.gridLine} 1px, transparent 1px)`,
+            `linear-gradient(to bottom, ${THEME.canvas.gridLine} 1px, transparent 1px)`,
+            `linear-gradient(to right, ${THEME.canvas.gridLineFine} 1px, transparent 1px)`,
+            `linear-gradient(to bottom, ${THEME.canvas.gridLineFine} 1px, transparent 1px)`,
           ].join(', ')
         : undefined,
       backgroundSize: '120px 120px, 120px 120px, 30px 30px, 30px 30px',
@@ -102,7 +104,7 @@ const SceneRenderer: React.FC<{ scene: SceneItem }> = ({ scene }) => {
   const d = scene.data || {};
   const renderTitle = () =>
     scene.title ? (
-      <div style={{ fontSize: 52, fontWeight: 900, color: C.inkLight, textAlign: 'center', lineHeight: 1.15 }}>
+      <div style={{ ...H, fontSize: 60, color: C.inkLight, textAlign: 'center', lineHeight: 1.15 }}>
         {scene.title}{' '}
         {scene.highlightTitle ? <span style={{ color: C.accentBright }}>{scene.highlightTitle}</span> : null}
       </div>
@@ -118,7 +120,7 @@ const SceneRenderer: React.FC<{ scene: SceneItem }> = ({ scene }) => {
             borderRadius: 30,
             padding: '44px 34px',
             boxShadow: '0 28px 64px rgba(0,0,0,0.55)',
-            border: `4px solid ${C.accent}`,
+            border: `4px solid ${C.primary}`,
             display: 'flex',
             flexDirection: 'column',
             alignItems: 'center',
@@ -127,15 +129,15 @@ const SceneRenderer: React.FC<{ scene: SceneItem }> = ({ scene }) => {
         >
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 26, flexWrap: 'wrap' }}>
             <div style={{ textAlign: 'center' }}>
-              <div style={{ fontSize: 84, fontWeight: 900, color: C.inkDark, lineHeight: 1 }}>{d.leftVal}</div>
+              <div style={{ ...H, fontSize: 96, color: C.inkDark, lineHeight: 1.1 }}>{d.leftVal}</div>
               <div style={{ fontSize: 28, fontWeight: 800, color: C.mutedDark, marginTop: 8 }}>{d.leftSub}</div>
             </div>
-            <div style={{ fontSize: 64, fontWeight: 900, color: C.accent }}>{d.arrow || '≠'}</div>
+            <div style={{ fontSize: 64, fontWeight: 900, color: C.primary }}>{d.arrow || '≠'}</div>
             <div style={{ textAlign: 'center' }}>
-              <div style={{ fontSize: 84, fontWeight: 900, color: d.rightColor === 'green' ? C.statusGreen : C.statusRed, lineHeight: 1 }}>
+              <div style={{ ...H, fontSize: 96, color: d.rightColor === 'green' ? C.positive : C.negative, lineHeight: 1.1 }}>
                 {d.rightVal}
               </div>
-              <div style={{ fontSize: 28, fontWeight: 900, color: d.rightColor === 'green' ? C.statusGreen : C.statusRed, marginTop: 8 }}>
+              <div style={{ fontSize: 28, fontWeight: 900, color: d.rightColor === 'green' ? C.positive : C.negative, marginTop: 8 }}>
                 {d.rightSub}
               </div>
             </div>
@@ -144,8 +146,8 @@ const SceneRenderer: React.FC<{ scene: SceneItem }> = ({ scene }) => {
             style={{
               backgroundColor: C.inkDark,
               color: C.accentBright,
-              fontSize: 38,
-              fontWeight: 900,
+              ...H,
+              fontSize: 44,
               padding: '16px 34px',
               borderRadius: 18,
               textAlign: 'center',
@@ -163,7 +165,7 @@ const SceneRenderer: React.FC<{ scene: SceneItem }> = ({ scene }) => {
       <div style={{ position: 'absolute', top: 375, left: 48, right: 48, display: 'flex', flexDirection: 'column', gap: 24 }}>
         {renderTitle()}
         {(d.rows || []).map((r: any, i: number) => {
-          const color = r.tone === 'red' ? C.statusRed : r.tone === 'green' ? C.statusGreen : C.accent;
+          const color = r.tone === 'red' ? C.negative : r.tone === 'green' ? C.positive : C.primary;
           return (
             <div
               key={i}
@@ -191,7 +193,7 @@ const SceneRenderer: React.FC<{ scene: SceneItem }> = ({ scene }) => {
         {renderTitle()}
         <div style={{ display: 'flex', gap: 22 }}>
           {(d.cols || []).map((c: any, i: number) => {
-            const color = c.tone === 'red' ? C.statusRed : C.statusGreen;
+            const color = c.tone === 'red' ? C.negative : C.positive;
             return (
               <div
                 key={i}
@@ -234,14 +236,14 @@ const SceneRenderer: React.FC<{ scene: SceneItem }> = ({ scene }) => {
                 backgroundColor: C.cardBg,
                 borderRadius: 26,
                 padding: '30px 24px',
-                borderTop: `8px solid ${C.accent}`,
+                borderTop: `8px solid ${C.primary}`,
                 boxShadow: '0 22px 48px rgba(0,0,0,0.45)',
                 display: 'flex',
                 flexDirection: 'column',
                 gap: 10,
               }}
             >
-              <div style={{ fontSize: 28, fontWeight: 900, color: C.accent }}>{it.num}</div>
+              <div style={{ ...H, fontSize: 34, color: C.primary }}>{it.num}</div>
               <div style={{ fontSize: 36, fontWeight: 900, color: C.inkDark, lineHeight: 1.16 }}>{it.name}</div>
               <div style={{ fontSize: 26, fontWeight: 700, color: C.mutedDark, lineHeight: 1.3 }}>{it.desc}</div>
             </div>
@@ -263,7 +265,7 @@ const SceneRenderer: React.FC<{ scene: SceneItem }> = ({ scene }) => {
               borderRadius: 22,
               padding: '22px 28px',
               boxShadow: '0 18px 40px rgba(0,0,0,0.42)',
-              border: `3px solid ${i === d.steps.length - 1 ? C.statusGreen : C.accent}`,
+              border: `3px solid ${C.primary}`,
               display: 'flex',
               alignItems: 'center',
               gap: 20,
@@ -274,10 +276,10 @@ const SceneRenderer: React.FC<{ scene: SceneItem }> = ({ scene }) => {
                 minWidth: 64,
                 height: 64,
                 borderRadius: 16,
-                backgroundColor: i === d.steps.length - 1 ? C.statusGreen : C.accent,
-                color: i === d.steps.length - 1 ? '#FFFFFF' : C.inkDark,
-                fontSize: 32,
-                fontWeight: 900,
+                backgroundColor: i === d.steps.length - 1 ? C.accent : C.primary,
+                color: i === d.steps.length - 1 ? C.inkDark : '#FFFFFF',
+                ...H,
+                fontSize: 38,
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
@@ -298,8 +300,8 @@ const SceneRenderer: React.FC<{ scene: SceneItem }> = ({ scene }) => {
   if (scene.layout === 'warm_text') {
     return (
       <div style={{ position: 'absolute', top: 670, left: 56, right: 56, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 26 }}>
-        <div style={{ fontSize: 66, fontWeight: 900, color: C.inkLight, textAlign: 'center', lineHeight: 1.18 }}>{d.line1}</div>
-        <div style={{ fontSize: 66, fontWeight: 900, color: C.accentBright, textAlign: 'center', lineHeight: 1.18 }}>{d.line2}</div>
+        <div style={{ ...H, fontSize: 76, color: C.inkLight, textAlign: 'center', lineHeight: 1.2 }}>{d.line1}</div>
+        <div style={{ ...H, fontSize: 76, color: C.accentBright, textAlign: 'center', lineHeight: 1.2 }}>{d.line2}</div>
       </div>
     );
   }
@@ -319,14 +321,14 @@ const SceneRenderer: React.FC<{ scene: SceneItem }> = ({ scene }) => {
           gap: 24,
         }}
       >
-        <div style={{ fontSize: 46, fontWeight: 900, color: C.inkDark, lineHeight: 1.18, textAlign: 'center' }}>{d.heading}</div>
+        <div style={{ ...H, fontSize: 54, color: C.inkDark, lineHeight: 1.2, textAlign: 'center' }}>{d.heading}</div>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
           {(d.choices || []).map((ch: any, i: number) => (
             <div
               key={i}
               style={{
                 backgroundColor: '#FFFFFF',
-                border: `3px solid ${C.accent}`,
+                border: `3px solid ${C.primary}`,
                 borderRadius: 20,
                 padding: '22px 26px',
                 display: 'flex',
@@ -339,10 +341,10 @@ const SceneRenderer: React.FC<{ scene: SceneItem }> = ({ scene }) => {
                   width: 58,
                   height: 58,
                   borderRadius: 16,
-                  backgroundColor: C.accent,
-                  color: C.inkDark,
-                  fontSize: 36,
-                  fontWeight: 900,
+                  backgroundColor: C.primary,
+                  color: '#FFFFFF',
+                  ...H,
+                  fontSize: 38,
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
@@ -465,8 +467,8 @@ export const VideoTemplate: React.FC<EpisodeProps> = ({ audioFile, hasBgm, scene
           <div
             style={{
               maxWidth: 880,
-              backgroundColor: 'rgba(15, 23, 42, 0.86)',
-              border: '1.5px solid rgba(255,255,255,0.14)',
+              backgroundColor: C.captionBg,
+              border: `1.5px solid ${C.captionBorder}`,
               borderRadius: 22,
               padding: '18px 30px',
               boxShadow: '0 14px 34px rgba(0,0,0,0.48)',
