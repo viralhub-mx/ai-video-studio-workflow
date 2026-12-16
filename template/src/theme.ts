@@ -131,13 +131,14 @@ export const STACK_THEMES: Record<'light' | 'navy', StackPalette> = {
 
 // Âm thanh khuôn "stack": tiếng động CC0 từ wyzowl/sfx-kit (template/public/sfx/, ghi công trong README ở đó).
 // Mức nhỏ để nằm dưới giọng đọc.
+// Âm lượng = mức under_voiceover_db khuyên dùng của sfx-kit (sounds.json), đổi ra hệ số: 10^(dB/20).
 export const STACK_SFX = {
-  swipe: { file: 'sfx/swipe-medium-firm.wav', volume: 0.35 },
-  pop: { file: 'sfx/pop-medium-in.wav', volume: 0.25 },
-  countup: { file: 'sfx/data-countup-medium.wav', volume: 0.30 },
-  land: { file: 'sfx/data-number-land.wav', volume: 0.35 },
-  ding: { file: 'sfx/tone-ding-mid.wav', volume: 0.30 },
-  shimmer: { file: 'sfx/shimmer-short-soft.wav', volume: 0.25 },
+  swipe: { file: 'sfx/swipe-medium-firm.wav', volume: 0.89 },
+  pop: { file: 'sfx/pop-medium-in.wav', volume: 0.79 },
+  countup: { file: 'sfx/data-countup-medium.wav', volume: 0.79 },
+  land: { file: 'sfx/data-number-land.wav', volume: 0.79 },
+  ding: { file: 'sfx/tone-ding-mid.wav', volume: 0.71 },
+  shimmer: { file: 'sfx/shimmer-short-soft.wav', volume: 0.71 },
 } as const;
 export type StackSfxName = keyof typeof STACK_SFX;
 

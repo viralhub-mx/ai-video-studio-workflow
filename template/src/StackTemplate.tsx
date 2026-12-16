@@ -33,8 +33,11 @@ export type StackScene = Omit<SceneItem, 'layout' | 'sfx' | 'captions'> & {
   layout: 'compare_count' | 'list_card' | 'cta_comment';
   sfx?: StackSfxName | 'none';
   pose?: string;
-  captions: (CaptionPhrase & { pose?: string })[];
+  captions: StackCaption[];
 };
+
+// wordTimes = mốc bắt đầu từng chữ của câu (giây, tuyệt đối) do run_batch gắn → phụ đề sáng dần theo nhịp đọc.
+export type StackCaption = CaptionPhrase & { pose?: string; wordTimes?: number[]; tokenTimes?: number[] };
 
 export type StackProps = {
   style: 'stack';
@@ -67,19 +70,24 @@ export const formatViNumber = (v: number, decimals = 0): string => {
 // ---------------------------------------------------------------------------
 // Thẻ so sánh số đếm A vs B
 // ---------------------------------------------------------------------------
-const CountCard: React.FC<{ P: StackPalette; side: any; localFrame: number; fps: number; dim?: boolean }> = ({
+const CountCard: React.FC<{ P: StackPalette; side: any; localFrame: number; fps: number; dim?: boolean; instant?: boolean; noSlide?: boolean; settled?: boolean }> = ({
   P,
   side,
   localFrame,
   fps,
   dim,
+  instant,
+  noSlide,
+  settled,
 }) => {
-  const enter = spring({ frame: localFrame, fps, config: { damping: 18, stiffness: 140 } });
+  // instant: thẻ mở đầu hiện rõ ngay khung 0 (khung đầu thường thành ảnh bìa trên feed).
+  const enter = instant ? 1 : spring({ frame: localFrame, fps, config: { damping: 18, stiffness: 140 } });
   const t = interpolate(localFrame, [4, 4 + Math.round(fps * 1.1)], [0, 1], {
     extrapolateLeft: 'clamp',
     extrapolateRight: 'clamp',
   });
-  const eased = 1 - Math.pow(1 - t, 3);
+  // settled: hiện sẵn số cuối (thẻ mở đầu — khung 0 là ảnh bìa, không để "0,00").
+  const eased = settled ? 1 : 1 - Math.pow(1 - t, 3);
   const value = Number(side?.value || 0) * eased;
   return (
     <div
@@ -94,7 +102,8 @@ const CountCard: React.FC<{ P: StackPalette; side: any; localFrame: number; fps:
         alignItems: 'center',
         gap: 22,
         opacity: enter * (dim ? 0.55 : 1),
-        transform: `translateY(${interpolate(enter, [0, 1], [60, 0])}px)`,
+        // noSlide: chỉ hiện dần tại chỗ (thẻ B trượt lên sẽ đè dòng nguồn bên dưới)
+        transform: noSlide ? undefined : `translateY(${interpolate(enter, [0, 1], [60, 0])}px)`,
       }}
     >
       <div
@@ -158,10 +167,15 @@ const CompareCount: React.FC<{ P: StackPalette; scene: StackScene; frame: number
   const bStartF = Math.round(bStartSec * fps);
   const showB = frame >= bStartF;
   const vs = spring({ frame: frame - bStartF, fps, config: { damping: 12, stiffness: 160 } });
+  const opening = scene.start <= 0.5;
+  // Nhãn xem trước các mục sắp nói (data.preview), hiện từ câu data.previewAt (mặc định câu cuối của cảnh).
+  const pvIdx = d.previewAt ?? scene.captions.length - 1;
+  const pvStartF = Math.round((scene.captions[pvIdx]?.start ?? scene.end) * fps);
   return (
     <div style={{ position: 'absolute', top: TOP_Y, left: CARD_LEFT, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 18 }}>
-      <CountCard P={P} side={d.a} localFrame={frame - sceneStartF} fps={fps} />
-      {showB ? (
+      <CountCard P={P} side={d.a} localFrame={opening ? frame : frame - sceneStartF} fps={fps} instant={opening} settled={opening} />
+      {/* Giữ chỗ thẻ B ngay từ đầu để dòng nguồn không nhảy khi B hiện */}
+      <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', opacity: showB ? 1 : 0 }}>
         <>
           <div
             style={{
@@ -183,12 +197,33 @@ const CompareCount: React.FC<{ P: StackPalette; scene: StackScene; frame: number
           >
             VS
           </div>
-          <CountCard P={P} side={d.b} localFrame={frame - bStartF} fps={fps} />
+          <CountCard P={P} side={d.b} localFrame={showB ? frame - bStartF : 0} fps={fps} noSlide />
         </>
-      ) : null}
+      </div>
       {d.source ? (
         <div style={{ fontSize: 22, fontWeight: 700, color: P.muted, alignSelf: 'flex-start', marginTop: 4 }}>
           Nguồn: {d.source}
+        </div>
+      ) : null}
+      {Array.isArray(d.preview) && frame >= pvStartF ? (
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 14, width: CARD_W, marginTop: 22 }}>
+          {d.preview.map((t: string, i: number) => {
+            const e = spring({ frame: frame - pvStartF - i * 4, fps, config: { damping: 16, stiffness: 170 } });
+            return (
+              <div
+                key={i}
+                style={{
+                  display: 'flex', alignItems: 'center', gap: 10, background: P.cardBg, border: `2px solid ${P.accent}`,
+                  borderRadius: 999, padding: '8px 22px 8px 8px', opacity: e, transform: `scale(${0.8 + 0.2 * e})`, boxShadow: P.shadow,
+                }}
+              >
+                <div style={{ ...H, fontSize: 28, background: P.accent, color: P.accentInk, borderRadius: 999, padding: '2px 14px' }}>
+                  {String(i + 1).padStart(2, '0')}
+                </div>
+                <div style={{ fontSize: 32, fontWeight: 800, color: P.ink, whiteSpace: 'nowrap' }}>{t}</div>
+              </div>
+            );
+          })}
         </div>
       ) : null}
     </div>
@@ -198,7 +233,7 @@ const CompareCount: React.FC<{ P: StackPalette; scene: StackScene; frame: number
 // ---------------------------------------------------------------------------
 // Thẻ đánh số 01..05
 // ---------------------------------------------------------------------------
-const ProofPanel: React.FC<{ P: StackPalette; proof: any }> = ({ P, proof }) => {
+const ProofPanel: React.FC<{ P: StackPalette; proof: any; progress?: number }> = ({ P, proof, progress = 1 }) => {
   if (!proof) return null;
   return (
     <div
@@ -224,7 +259,16 @@ const ProofPanel: React.FC<{ P: StackPalette; proof: any }> = ({ P, proof }) => 
         ) : null}
       </div>
       {proof.image ? (
-        <Img src={staticFile(proof.image)} style={{ width: '100%', height: proof.height || 420, objectFit: 'cover', objectPosition: 'top', display: 'block' }} />
+        <div style={{ overflow: 'hidden', height: proof.height || 420 }}>
+          {/* Phóng rất nhẹ (Ken Burns 1 → 1,04) về phía hàng được đánh dấu trong lúc đọc */}
+          <Img
+            src={staticFile(proof.image)}
+            style={{
+              width: '100%', height: proof.height || 420, objectFit: 'cover', objectPosition: 'top', display: 'block',
+              transform: `scale(${1 + 0.04 * progress})`, transformOrigin: proof.focus || '50% 70%',
+            }}
+          />
+        </div>
       ) : (
         <div style={{ padding: '22px 24px', display: 'flex', flexDirection: 'column', gap: 12 }}>
           {(proof.lines || ['TODO: ảnh chụp màn hình thật (Khâu 3)']).map((ln: string, i: number) => (
@@ -243,7 +287,7 @@ const ProofPanel: React.FC<{ P: StackPalette; proof: any }> = ({ P, proof }) => 
   );
 };
 
-const ListCard: React.FC<{ P: StackPalette; d: any }> = ({ P, d }) => (
+const ListCard: React.FC<{ P: StackPalette; d: any; progress?: number }> = ({ P, d, progress = 1 }) => (
   <div style={{ width: CARD_W }}>
     <div
       style={{
@@ -278,7 +322,7 @@ const ListCard: React.FC<{ P: StackPalette; d: any }> = ({ P, d }) => (
       </div>
       {d.desc ? <div style={{ fontSize: 32, fontWeight: 700, color: P.muted, marginTop: 16, lineHeight: 1.3 }}>{d.desc}</div> : null}
     </div>
-    <ProofPanel P={P} proof={d.proof} />
+    <ProofPanel P={P} proof={d.proof} progress={progress} />
   </div>
 );
 
@@ -290,8 +334,15 @@ const ListStack: React.FC<{ P: StackPalette; scene: StackScene; prev?: StackScen
   fps,
 }) => {
   const local = frame - Math.round(scene.start * fps);
-  const enter = spring({ frame: local, fps, config: { damping: 20, stiffness: 120 } });
-  const pushOut = interpolate(local, [0, 12], [0, 1], { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' });
+  // Thẻ cũ tắt hẳn trong 6 khung, thẻ mới vào trễ 5 khung → không còn 2 lớp chữ chồng nhau.
+  const pushOut = interpolate(local, [0, 6], [0, 1], { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' });
+  const fromList = !!prev && prev.layout === 'list_card';
+  // Sau thẻ cũ: vào trễ 5 khung. Sau cảnh khác (thẻ so sánh biến mất ngay): vào sớm 4 khung để không chớp màn trống.
+  const enter = spring({ frame: local + (fromList ? -5 : 4), fps, config: { damping: 20, stiffness: 120 } });
+  // Thẻ chẵn vào từ bên phải, thẻ lẻ từ dưới lên (đổi nhịp chuyển động).
+  const fromRight = parseInt(String(scene.data?.num || '1'), 10) % 2 === 0;
+  const durF = Math.max(1, Math.round((scene.end - scene.start) * fps));
+  const progress = interpolate(local, [0, durF], [0, 1], { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' });
   return (
     <>
       {prev && prev.layout === 'list_card' && pushOut < 1 ? (
@@ -301,7 +352,7 @@ const ListStack: React.FC<{ P: StackPalette; scene: StackScene; prev?: StackScen
             top: TOP_Y,
             left: CARD_LEFT,
             opacity: 1 - pushOut,
-            transform: `translateY(${-220 * pushOut}px) scale(${1 - 0.08 * pushOut})`,
+            transform: `translateY(${-60 * pushOut}px) scale(${1 - 0.06 * pushOut})`,
             transformOrigin: '50% 0%',
           }}
         >
@@ -314,10 +365,12 @@ const ListStack: React.FC<{ P: StackPalette; scene: StackScene; prev?: StackScen
           top: TOP_Y,
           left: CARD_LEFT,
           opacity: enter,
-          transform: `translateY(${interpolate(enter, [0, 1], [180, 0])}px)`,
+          transform: fromRight
+            ? `translateX(${interpolate(enter, [0, 1], [220, 0])}px)`
+            : `translateY(${interpolate(enter, [0, 1], [180, 0])}px)`,
         }}
       >
-        <ListCard P={P} d={scene.data} />
+        <ListCard P={P} d={scene.data} progress={progress} />
       </div>
     </>
   );
@@ -335,7 +388,8 @@ const CtaComment: React.FC<{ P: StackPalette; scene: StackScene; frame: number; 
 }) => {
   const d = scene.data || {};
   const local = frame - Math.round(scene.start * fps);
-  const l1 = spring({ frame: local, fps, config: { damping: 18, stiffness: 140 } });
+  // vào trễ 5 khung: chờ thẻ cũ mờ hẳn (không chồng 2 lớp chữ)
+  const l1 = spring({ frame: local - 5, fps, config: { damping: 18, stiffness: 140 } });
   const l2StartSec = scene.captions[1]?.start ?? scene.start + (scene.end - scene.start) * 0.5;
   const l2 = spring({ frame: frame - Math.round(l2StartSec * fps), fps, config: { damping: 18, stiffness: 140 } });
   return (
@@ -412,11 +466,28 @@ const CtaComment: React.FC<{ P: StackPalette; scene: StackScene; frame: number; 
 // ---------------------------------------------------------------------------
 const cleanWord = (w: string) => w.replace(/[.,!?:;()—"“”]/g, '').toLowerCase();
 
-const MiddleCaption: React.FC<{ P: StackPalette; cap: CaptionPhrase | null; frame: number; fps: number }> = ({ P, cap, frame, fps }) => {
+/**
+ * Số chữ phụ đề đã "sáng" ở thời điểm `sec`. Phụ đề là bản rút gọn của lời đọc nên không ghép 1–1 được;
+ * thay vào đó tiến độ = tỉ lệ số chữ ĐÃ ĐỌC (theo mốc chữ) → sáng dần đúng nhịp giọng. Không có mốc → sáng hết.
+ */
+export const litWordCount = (tokens: number, wordTimes: number[] | undefined, sec: number): number => {
+  if (!wordTimes || wordTimes.length === 0) return tokens;
+  const spoken = wordTimes.filter((t) => sec >= t - 0.05).length;
+  if (spoken >= wordTimes.length) return tokens;
+  return Math.min(tokens, Math.ceil((spoken / wordTimes.length) * tokens));
+};
+
+const MiddleCaption: React.FC<{ P: StackPalette; cap: StackCaption | null; frame: number; fps: number }> = ({ P, cap, frame, fps }) => {
   if (!cap || cap.hideCaption || !cap.text) return null;
   const local = frame - Math.round(cap.start * fps);
   const pop = spring({ frame: local, fps, config: { damping: 16, stiffness: 200 } });
   const hl = new Set((cap.hl || []).map(cleanWord));
+  const tokens = cap.text.split(' ');
+  // tokenTimes (mốc từng chữ phụ đề, ghép với chữ được đọc) ưu tiên hơn cách chia tỉ lệ.
+  const lit =
+    cap.tokenTimes && cap.tokenTimes.length === tokens.length
+      ? cap.tokenTimes.filter((t) => frame / fps >= t - 0.03).length
+      : litWordCount(tokens.length, cap.wordTimes, frame / fps);
   return (
     <div
       style={{
@@ -431,8 +502,9 @@ const MiddleCaption: React.FC<{ P: StackPalette; cap: CaptionPhrase | null; fram
       }}
     >
       <div style={{ textAlign: 'center', textWrap: 'balance', lineHeight: 1.22, maxWidth: 960 }}>
-        {cap.text.split(' ').map((word, i, arr) => {
+        {tokens.map((word, i, arr) => {
           const isHl = hl.has(cleanWord(word));
+          const on = i < lit;
           return (
             <React.Fragment key={i}>
               <span
@@ -440,7 +512,8 @@ const MiddleCaption: React.FC<{ P: StackPalette; cap: CaptionPhrase | null; fram
                   fontSize: 62,
                   fontWeight: 900,
                   color: isHl ? P.captionHl : P.captionInk,
-                  background: isHl ? `linear-gradient(transparent 58%, ${P.captionHlBg} 58%)` : undefined,
+                  background: isHl && on ? `linear-gradient(transparent 58%, ${P.captionHlBg} 58%)` : undefined,
+                  opacity: on ? 1 : 0.32,
                 }}
               >
                 {word}
@@ -467,7 +540,7 @@ export const StackTemplate: React.FC<StackProps> = ({ theme = 'light', audioFile
   });
   const scene = scenes[sceneIdx];
 
-  let cap: (CaptionPhrase & { pose?: string }) | null = null;
+  let cap: StackCaption | null = null;
   let lastCapStart = scene ? scene.start : 0;
   for (const sc of scenes) {
     for (const c of sc.captions) {
@@ -490,17 +563,17 @@ export const StackTemplate: React.FC<StackProps> = ({ theme = 'light', audioFile
           backgroundSize: '60px 60px',
         }}
       />
-      {seriesLabel ? (
-        <div style={{ position: 'absolute', top: 170, left: CARD_LEFT, ...H, fontSize: 28, color: P.accent, letterSpacing: 1 }}>
-          {seriesLabel}
-        </div>
-      ) : null}
 
       {audioFile ? <Audio src={staticFile(audioFile)} volume={1.0} /> : null}
       {hasBgm ? <Audio src={staticFile('bgm.mp3')} volume={THEME.audio.bgmVolume} /> : null}
       {scenes.map((sc) =>
         sc.sfx && sc.sfx !== 'none' && STACK_SFX[sc.sfx as StackSfxName] ? (
-          <Sequence key={`sfx-${sc.id}`} from={Math.round(sc.start * fps)} durationInFrames={Math.round(fps * 2.5)}>
+          // data.sfxAt = chỉ số câu để phát tiếng động (vd. tiếng đếm số khớp lúc thẻ B bắt đầu đếm); mặc định đầu cảnh.
+          <Sequence
+            key={`sfx-${sc.id}`}
+            from={Math.round((sc.captions[sc.data?.sfxAt ?? -1]?.start ?? sc.start) * fps)}
+            durationInFrames={Math.round(fps * 2.5)}
+          >
             <Audio src={staticFile(STACK_SFX[sc.sfx as StackSfxName].file)} volume={STACK_SFX[sc.sfx as StackSfxName].volume} />
           </Sequence>
         ) : null,
@@ -510,7 +583,25 @@ export const StackTemplate: React.FC<StackProps> = ({ theme = 'light', audioFile
       {scene?.layout === 'list_card' ? (
         <ListStack P={P} scene={scene} prev={scenes[sceneIdx - 1]} frame={frame} fps={fps} />
       ) : null}
+      {scene?.layout === 'cta_comment' && scenes[sceneIdx - 1]?.layout === 'list_card' ? (
+        // Thẻ cuối mờ dần 6 khung khi vào cảnh kết → không chớp màn trống
+        (() => {
+          const out = interpolate(frame - Math.round(scene.start * fps), [0, 6], [1, 0], { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' });
+          return out > 0 ? (
+            <div style={{ position: 'absolute', top: TOP_Y, left: CARD_LEFT, opacity: out, transform: `translateY(${-60 * (1 - out)}px)` }}>
+              <ListCard P={P} d={scenes[sceneIdx - 1].data} />
+            </div>
+          ) : null;
+        })()
+      ) : null}
       {scene?.layout === 'cta_comment' ? <CtaComment P={P} scene={scene} frame={frame} fps={fps} series={seriesLabel} /> : null}
+
+      {/* Nhãn chuỗi vẽ SAU các thẻ (nằm trên cùng) để thẻ cũ đẩy lên không che */}
+      {seriesLabel ? (
+        <div style={{ position: 'absolute', top: 206, left: CARD_LEFT, ...H, fontSize: 28, color: P.accent, letterSpacing: 1, zIndex: 5 }}>
+          {seriesLabel}
+        </div>
+      ) : null}
 
       <MiddleCaption P={P} cap={cap} frame={frame} fps={fps} />
 
