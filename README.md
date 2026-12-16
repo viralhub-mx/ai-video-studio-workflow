@@ -163,6 +163,12 @@ Cấu hình giọng nằm trong **`pipeline/config/tts.json`** (không chôn tro
 Kết quả đo lần chạy 2026-12-16 (giọng Trung Caha, atempo 1.10): video 31.5 giây, -14.9 LUFS, đỉnh -2.0 dBFS; 424 ký tự văn bản gửi đi,
 tài khoản ghi nhận +187 ký tự; mốc phụ đề ElevenLabs lệch trung bình 92 ms so với Whisper chạy lại trên file cuối.
 
+**Tiết kiệm ký tự và kiểm tư liệu trước khi dựng:**
+- **Đệm giọng từng câu** (mặc định bật, `<output-root>/_tts_cache`): câu có cùng văn bản và cùng cấu hình giọng thì lấy lại audio gốc từ đệm, không gọi API. Sửa hình, đổi `--speed` hay `--trim-tail` không tốn ký tự; sửa một câu chỉ thu lại câu đó. Tắt bằng `--no-tts-cache`.
+- `--tts-only`: chỉ thu giọng và mốc chữ, chép `voice_<id>.mp3` ra thư mục tập để Asset QA nghe/đo (Khâu 3), không dựng hình.
+- `--trim-tail 0.06`: ElevenLabs để 0,2–0,6 s lặng ở đuôi mỗi câu. Cờ này cắt cứng phần lặng cuối file tại điểm hết tiếng (`silencedetect` -45 dB) + 0,06 s rồi fade 25 ms. **Không dùng `silenceremove`**, đầu câu và khoảng lặng giữa câu giữ nguyên.
+- Đóng gói dùng loudnorm 2 lượt (đích -14,5 LUFS, đỉnh -2,3 để sau mã hoá AAC vẫn ≤ -2,0 dBFS). `qc_sheet.jpg` lấy mỗi cảnh ít nhất 1 khung, cộng mốc đầu và mốc cuối cảnh kết.
+
 ### Bước 2 · Chạy thử ví dụ mẫu có sẵn
 ```bash
 # Xuất thử 1 tập mẫu trọn gói (giọng -> video Remotion -> master FFmpeg -> lưới QC)
