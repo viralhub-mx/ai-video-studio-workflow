@@ -49,6 +49,8 @@ export type EpisodeProps = {
   audioFile: string;
   hasBgm?: boolean;
   totalDuration: number;
+  // Tên file mốc từng chữ (<id>_words.json) do run_batch.py xuất — chưa dùng trong khuôn, để dành cho phụ đề karaoke.
+  wordsFile?: string | null;
   scenes: SceneItem[];
 };
 
