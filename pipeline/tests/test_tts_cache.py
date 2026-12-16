@@ -86,3 +86,36 @@ class ShiftWordsLimitTest(unittest.TestCase):
         self.assertEqual(out[1]["end"], 11.5)
         self.assertEqual(out[0]["end"], round(10 + 0.5 / 1.15, 3))
         self.assertEqual(shift_words(w, 0.0, 1.0)[1]["end"], 2.3)  # không limit → giữ nguyên
+
+
+class QcTimestampsTest(unittest.TestCase):
+    def test_includes_start_and_end_of_last_scene(self):
+        import run_batch
+        spans = [(0.25, 13.5), (13.5, 17.4), (17.4, 20.2), (20.2, 22.5), (22.5, 25.0), (25.0, 31.69)]
+        ts = run_batch.qc_timestamps(31.69, spans)
+        for a, b in spans[:-1]:  # mỗi cảnh có ít nhất 1 khung
+            self.assertTrue(any(a <= t < b for t in ts), (a, b, ts))
+        self.assertEqual(len(ts), 9)
+        self.assertAlmostEqual(ts[7], 25.4)
+        self.assertAlmostEqual(ts[8], 31.54)
+        self.assertTrue(all(a < b for a, b in zip(ts, ts[1:])))
+        self.assertEqual(len(run_batch.qc_timestamps(10.0, None)), 9)
+
+
+class CaptionTokenTimesTest(unittest.TestCase):
+    def test_numbers_and_skipped_lead_words(self):
+        import run_batch
+        words = [{"word": w, "start": float(i)} for i, w in enumerate(
+            "Muốn có nhãn, cần bốn nhóm chỉ số này, cùng gần chục điều kiện khác.".split())]
+        ts = run_batch.caption_token_times("4 nhóm + gần chục điều kiện", words)
+        self.assertEqual(ts[0], 4.0)   # "4" sáng khi đọc "bốn", không phải lúc "Muốn"
+        self.assertEqual(ts[1], 5.0)
+        self.assertTrue(5.0 < ts[2] < 10.0)  # "+" nội suy
+        self.assertEqual(ts[3:], [10.0, 11.0, 12.0, 13.0])
+
+    def test_percent_and_no_words(self):
+        import run_batch
+        words = [{"word": w, "start": float(i)} for i, w in enumerate("Năm ngoái, doanh số tăng gần ba mươi lăm phần trăm,".split())]
+        ts = run_batch.caption_token_times("Doanh số tăng gần 35%", words)
+        self.assertEqual(ts, [2.0, 3.0, 4.0, 5.0, 6.0])
+        self.assertIsNone(run_batch.caption_token_times("abc", []))

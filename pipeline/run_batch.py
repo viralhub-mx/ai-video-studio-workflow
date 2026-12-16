@@ -99,6 +99,95 @@ def tail_trim_point(ffmpeg: str, path: Path, duration: float, margin: float, noi
     return min(duration, tail + margin)
 
 
+def qc_timestamps(duration: float, scene_spans: list[tuple[float, float]] | None) -> list[float]:
+    """9 mốc cho ảnh lưới 3x3: mỗi cảnh (trừ cảnh kết) ít nhất 1 khung ở giữa cảnh, phần còn lại rải đều,
+    rồi 2 khung cuối là mốc ĐẦU (+0.4 s) và mốc CUỐI (-0.15 s) của cảnh kết."""
+    end_t = max(0.2, duration - 0.15)
+    if not scene_spans or len(scene_spans) < 2 or scene_spans[-1][0] <= 1.0:
+        return [round(min(end_t, 0.3 + i * (end_t - 0.3) / 8), 3) for i in range(9)]
+    ls = scene_spans[-1][0]
+    must = [(a + b) / 2 for a, b in scene_spans[:-1]][:7]
+    body = list(must)
+    k = 1
+    while len(body) < 7:  # rải thêm khung đều trên [0.5, ls), bỏ khung quá sát khung đã có
+        cands = [0.5 + i * (ls - 0.5) / (7 + k) for i in range(8 + k)]
+        for c in cands:
+            if len(body) < 7 and all(abs(c - b) > 0.8 for b in body):
+                body.append(c)
+        k += 1
+        if k > 20:
+            break
+    body = sorted(body)[:7]
+    return [round(t, 3) for t in body + [min(end_t, ls + 0.4), end_t]]
+
+
+_VI_DIGIT = {"0": "không", "1": "một", "2": "hai", "3": "ba", "4": "bốn", "5": "năm",
+             "6": "sáu", "7": "bảy", "8": "tám", "9": "chín"}
+
+
+def _norm_token(tok: str) -> str:
+    t = re.sub(r"[^\w]", "", tok.lower())
+    # Con số trên phụ đề ("35%", "4,3", "600.000") ghép với chữ đọc đầu tiên của nó ("ba", "bốn", "sáu").
+    return _VI_DIGIT.get(t[0], t) if t[:1].isdigit() else t
+
+
+def caption_token_times(cap_text: str, words: list[dict]) -> list[float] | None:
+    """Mốc sáng cho từng chữ của phụ đề rút gọn: chữ nào có trong lời đọc (theo thứ tự) lấy mốc của chữ đó,
+    chữ không ghép được (ký hiệu, chữ viết khác) nội suy đều giữa 2 mốc ghép được kề bên."""
+    toks = cap_text.split()
+    if not toks or not words:
+        return None
+    spoken = [(_norm_token(w["word"]), float(w["start"])) for w in words]
+    times: list[float | None] = []
+    j = 0
+    for tok in toks:
+        key = _norm_token(tok)
+        hit = next((k for k in range(j, len(spoken)) if key and spoken[k][0] == key), None)
+        if hit is None:
+            times.append(None)
+        else:
+            times.append(spoken[hit][1])
+            j = hit + 1
+    first, last = spoken[0][1], spoken[-1][1]
+    out: list[float] = []
+    i = 0
+    while i < len(times):
+        if times[i] is not None:
+            out.append(times[i]); i += 1; continue
+        k = i
+        while k < len(times) and times[k] is None:
+            k += 1
+        lo = out[-1] if out else first
+        hi = times[k] if k < len(times) else last
+        n = k - i + 1
+        out.extend(lo + (hi - lo) * (m + 1) / n for m in range(k - i))
+        i = k
+    for m in range(1, len(out)):  # không lùi thời gian
+        out[m] = max(out[m], out[m - 1])
+    return [round(t, 3) for t in out]
+
+
+# Trần đỉnh giao hàng là -2.0 dBTP; đặt đích -2.3 vì mã hoá AAC sau loudnorm thường đẩy đỉnh lên ~0.1–0.2 dB.
+LOUD_I, LOUD_TP, LOUD_LRA = -14.5, -2.3, 7
+
+
+def loudnorm_two_pass(ffmpeg: str, src: Path) -> str:
+    """Lượt 1 đo (print_format=json), trả bộ lọc lượt 2 có measured_* để bám sát -14.5 LUFS / -2.0 dBTP.
+
+    Đo hỏng thì lùi về loudnorm 1 lượt như cũ.
+    """
+    base = f"loudnorm=I={LOUD_I}:TP={LOUD_TP}:LRA={LOUD_LRA}"
+    try:
+        log = run_cmd([ffmpeg, "-hide_banner", "-i", str(src), "-vn", "-af", base + ":print_format=json",
+                       "-f", "null", "-"]).stderr
+        m = json.loads(log[log.rindex("{"): log.rindex("}") + 1])
+        return (f"{base}:measured_I={m['input_i']}:measured_TP={m['input_tp']}:measured_LRA={m['input_lra']}"
+                f":measured_thresh={m['input_thresh']}:offset={m['target_offset']}")
+    except (RuntimeError, ValueError, KeyError) as e:
+        print(f"  [MASTER] Không đo được loudnorm lượt 1 ({e}); dùng 1 lượt")
+        return base
+
+
 def collect_inputs(input_path: Path) -> list[Path]:
     if input_path.is_file():
         return [input_path]
@@ -258,9 +347,11 @@ def main() -> None:
                 run_cmd([ffmpeg, "-y", "-i", str(raw_wav), "-af", af, "-ar", "48000", "-ac", "1", str(clean_wav)])
                 dur = get_duration(ffprobe, clean_wav)
                 line_words = remap_words(res.words, prepared)
+                shifted: list[dict] = []
                 if line_words:
                     # Mốc API tính trên audio gốc → chia cho hệ số atempo rồi cộng vị trí câu trong tập.
-                    ep_words.extend(shift_words(line_words, cursor, speed, limit=dur))
+                    shifted = shift_words(line_words, cursor, speed, limit=dur)
+                    ep_words.extend(shifted)
                 else:
                     words_complete = False
 
@@ -271,6 +362,9 @@ def main() -> None:
                     "end": round(cursor + dur, 3),
                     "hideCaption": bool(line.get("hideCaption", False)),
                     "pose": line.get("pose"),  # tư thế linh vật (khuôn "stack")
+                    # mốc bắt đầu từng chữ đã đọc → phụ đề khuôn "stack" sáng dần theo nhịp giọng
+                    "wordTimes": [w["start"] for w in shifted] or None,
+                    "tokenTimes": caption_token_times(line.get("cap", ""), shifted),
                 })
                 concat_files.append(clean_wav)
                 cursor += dur
@@ -348,6 +442,7 @@ def main() -> None:
             "voice_mp3": voice_mp3,
             "duration": total_dur,
             "tts_sec": tts_sec,
+            "scene_spans": [(sc["start"], sc["end"]) for sc in out_scenes],
         })
 
     if hasattr(tts, "chars_sent"):
@@ -392,15 +487,16 @@ def main() -> None:
         ], cwd=TEMPLATE_DIR)
         ren_sec = round(time.time() - t_ren, 1)
 
-        # Đóng gói 1 nhịp (-c:v copy) gắn đủ 3 thẻ màu BT.709 + cân âm lượng -14.5 LUFS
+        # Đóng gói 1 nhịp (-c:v copy) gắn đủ 3 thẻ màu BT.709 + cân âm lượng -14.5 LUFS (loudnorm 2 lượt)
         t_mas = time.time()
         run_cmd([
             ffmpeg, "-y", "-i", str(raw_mp4),
             "-c:v", "copy",
             "-bsf:v", "h264_metadata=colour_primaries=1:transfer_characteristics=1:matrix_coefficients=1:video_full_range_flag=0",
             "-c:a", "aac", "-ar", "48000", "-b:a", "192k",
-            "-af", "loudnorm=I=-14.5:TP=-2.0:LRA=7",
+            "-af", loudnorm_two_pass(ffmpeg, raw_mp4),
             "-movflags", "+faststart",
+            "-shortest",  # tiếng AAC không dài hơn hình
             str(final_mp4),
         ])
         mas_sec = round(time.time() - t_mas, 1)
@@ -411,14 +507,18 @@ def main() -> None:
         if job["voice_mp3"].exists():
             job["voice_mp3"].unlink()
 
-        # Tạo 1 tấm Ảnh lưới 9 khung (3x3) để kiểm lỗi siêu tiết kiệm token
-        fps_sample = 9.0 / max(1.0, job["duration"])
-        run_cmd([
-            ffmpeg, "-y", "-i", str(final_mp4),
-            "-vf", f"fps={fps_sample:.4f},scale=360:-1,tile=3x3",
-            "-frames:v", "1", "-q:v", "3",
-            str(qc_jpg),
-        ])
+        # Ảnh lưới 9 khung (3x3): 7 khung chia đều phần trước cảnh kết + mốc ĐẦU và mốc CUỐI cảnh kết
+        # (luật QA: phải soi cả hai mốc của cảnh kết để bắt lỗi đè phụ đề/CTA).
+        stamps = qc_timestamps(job["duration"], job.get("scene_spans"))
+        frames_dir = ep_dir / "_qc_frames"
+        frames_dir.mkdir(exist_ok=True)
+        for i, ts in enumerate(stamps):
+            run_cmd([ffmpeg, "-y", "-ss", f"{ts:.3f}", "-i", str(final_mp4), "-frames:v", "1",
+                     "-vf", "scale=360:-1", "-q:v", "3", str(frames_dir / f"f_{i:02d}.jpg")])
+        run_cmd([ffmpeg, "-y", "-i", str(frames_dir / "f_%02d.jpg"), "-vf", "tile=3x3",
+                 "-frames:v", "1", "-q:v", "3", str(qc_jpg)])
+        shutil.rmtree(frames_dir, ignore_errors=True)
+        print(f"  [QC] qc_sheet mốc (s): {', '.join(f'{t:.2f}' for t in stamps)}")
 
         probe_v = run_cmd([
             ffprobe, "-v", "error", "-select_streams", "v:0",
