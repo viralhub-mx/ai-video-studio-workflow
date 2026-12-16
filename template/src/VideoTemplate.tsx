@@ -41,12 +41,14 @@ export interface SceneItem {
   sfx?: 'tach' | 'ting' | 'none';
 }
 
-export interface EpisodeProps {
+// `type` (không dùng `interface`) để tương thích ràng buộc Record<string, unknown>
+// của <Composition component> trong Remotion 4 (tsc báo lỗi TS2322 nếu dùng interface).
+export type EpisodeProps = {
   audioFile: string;
   hasBgm?: boolean;
   totalDuration: number;
   scenes: SceneItem[];
-}
+};
 
 const CanvasBackground: React.FC = () => (
   <AbsoluteFill
