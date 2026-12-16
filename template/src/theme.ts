@@ -7,6 +7,11 @@ export const THEME = {
   fontFamily:
     "'Be Vietnam Pro', 'Inter', 'Segoe UI', -apple-system, BlinkMacSystemFont, sans-serif",
 
+  // Phông nạp từ file trong template/public/fonts/ (xem src/fonts.ts). Để trống = dùng phông hệ thống.
+  // Ví dụ: { family: 'Bebas Neue', file: 'BebasNeue-Regular.ttf', weight: '400' }
+  // Lưu ý: tên `family` ở đây phải xuất hiện trong `fontFamily` phía trên mới có tác dụng.
+  fontFaces: [] as Array<{ family: string; file: string; weight?: string; style?: string }>,
+
   // Bảng màu chủ đạo (mặc định: Nền tối ô ly + Thẻ trắng sắc nét + Nhấn Vàng hổ phách)
   colors: {
     bg: '#131418',
