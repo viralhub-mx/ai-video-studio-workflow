@@ -135,16 +135,33 @@ npm --prefix template run typecheck
 - Phông chữ: Remotion chỉ thấy phông đã cài hoặc phông khai báo trong `THEME.fontFaces` (file trong `template/public/fonts/`, xem README ở đó). Kiểm dấu tiếng Việt: `.venv/bin/python pipeline/check_font_glyphs.py template/public/fonts/*.ttf`.
 
 ### Giọng đọc: ElevenLabs (mặc định) và VieNeu (dự phòng)
-| | ElevenLabs | VieNeu-TTS |
-|---|---|---|
-| Chọn | mặc định (`--tts-engine elevenlabs`) | `--tts-engine vieneu --voice "Hải Đăng"` |
-| Cần | `ELEVENLABS_API_KEY`, `ELEVENLABS_VOICE_ID` (hoặc `--voice-id`) | model ~1.1 GB tải lần đầu, chạy offline |
-| Mốc từng chữ | lấy từ endpoint `with-timestamps` (không cần Whisper) | chạy Whisper sau khi thu giọng |
-| Tuỳ chọn | `ELEVENLABS_MODEL_ID` (mặc định `eleven_v4`), `ELEVENLABS_OUTPUT_FORMAT` (mặc định `mp3_44100_128`) | `--tts-mode v3turbo\|v3nano` |
+Cấu hình giọng nằm trong **`pipeline/config/tts.json`** (không chôn trong code):
 
-- Khoá API chỉ đặt bằng biến môi trường lúc chạy — **không ghi vào repo, kịch bản `.json` hay log**. Thiếu khoá → script dừng (mã 2) và gợi ý `--tts-engine vieneu`.
+| Mục | Giá trị mặc định (Sếp chốt tạm) | Biến môi trường ghi đè |
+|---|---|---|
+| `voice_id` | `ueSxRO0nLF1bj93J2hVt` (Trung Caha) | `ELEVENLABS_VOICE_ID` hoặc `--voice-id` |
+| `model_id` | `eleven_v4` | `ELEVENLABS_MODEL_ID` |
+| `output_format` | `mp3_44100_192` (cần gói Creator trở lên) | `ELEVENLABS_OUTPUT_FORMAT` |
+| `voice_settings` | stability 0.65, similarity_boost 0.8, style 0.05, use_speaker_boost true | `ELEVENLABS_VOICE_SETTINGS` (chuỗi JSON) |
+| `speed_factor` | `1.10` | `ELEVENLABS_SPEED_FACTOR` hoặc `--speed` |
+
+- **Tốc độ:** `eleven_v4` bỏ qua `voice_settings.speed` (đã thử 1.0 và 1.2, độ dài như nhau), nên tốc độ làm ở hậu kỳ:
+  FFmpeg `atempo=speed_factor` (giữ cao độ) cho từng câu. Mốc chữ từ API được **chia cho `speed_factor`** rồi cộng vị trí câu, nên phụ đề vẫn khớp.
+- **Bảng phát âm:** `pipeline/config/pronunciations.json` thay chữ **trước khi gửi TTS** (khớp theo ranh giới từ, không phân biệt hoa thường; khoá `from` phải là 1 từ).
+  Mục đầu: `Ecom → E-com`. Phụ đề và chữ trên hình **vẫn dùng văn bản gốc**; mốc chữ trả về được ánh xạ lại từ gốc (`Ecom`).
+- **Mốc từng chữ:** lấy từ endpoint `with-timestamps`; thiếu hoặc lệch số từ → tự chạy Whisper (`--words whisper` để buộc dùng Whisper, `--words none` bỏ qua). Mỗi tập xuất `<id>_words.json`.
+- **Khoá API:** chỉ nạp lúc chạy, không ghi vào repo/kịch bản/log. Dùng `--env-file <file secrets.env>`: script chỉ nạp các biến `ELEVENLABS_*`, không in giá trị (log chỉ in tên biến; `repr` của engine che khoá thành `***`).
+  Trên máy M4: `--env-file /Users/ViralHub-Universe/config/secrets.env`. Thiếu khoá → dừng (mã 2), gợi ý `--tts-engine vieneu`.
+- **VieNeu (offline, không cần khoá):** `--tts-engine vieneu` (giọng, chế độ, `speed_factor` 0.97 trong mục `vieneu` của `tts.json`); mốc chữ lấy bằng Whisper.
 - Lưu ý tài liệu ElevenLabs: `eleven_multilingual_v2` **không** có tiếng Việt; `eleven_v4`, `eleven_v3`, `eleven_flash_v2_5` có (`vi`).
-- Mỗi tập xuất thêm `<id>_words.json` (mốc tuyệt đối từng chữ) cạnh video. `--words whisper` buộc dùng Whisper; `--words none` bỏ qua.
+
+```bash
+# Tập mẫu ~30 giây cho kênh Học viện Ecom bằng giọng ElevenLabs thật
+.venv/bin/python pipeline/run_batch.py --input examples/hvecom_sample.json \
+  --env-file /Users/ViralHub-Universe/config/secrets.env --output-root <thư mục ra>
+```
+Kết quả đo lần chạy 2026-12-16 (giọng Trung Caha, atempo 1.10): video 31.5 giây, -14.9 LUFS, đỉnh -2.0 dBFS; 424 ký tự văn bản gửi đi,
+tài khoản ghi nhận +187 ký tự; mốc phụ đề ElevenLabs lệch trung bình 92 ms so với Whisper chạy lại trên file cuối.
 
 ### Bước 2 · Chạy thử ví dụ mẫu có sẵn
 ```bash
