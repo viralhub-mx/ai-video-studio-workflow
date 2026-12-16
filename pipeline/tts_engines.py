@@ -16,8 +16,10 @@ Cấu hình ElevenLabs qua biến môi trường (KHÔNG ghi khoá vào repo, lo
 from __future__ import annotations
 
 import base64
+import hashlib
 import json
 import os
+import shutil
 import time
 import urllib.error
 import urllib.request
@@ -80,12 +82,21 @@ def alignment_to_words(alignment: Optional[dict]) -> Optional[list[dict]]:
     return words or None
 
 
-def shift_words(words: list[dict], offset: float, speed: float = 1.0) -> list[dict]:
-    """Đổi mốc chữ của 1 câu sang mốc tuyệt đối trong tập: chia cho hệ số atempo rồi cộng offset."""
-    return [
-        {**w, "start": round(offset + w["start"] / speed, 3), "end": round(offset + w["end"] / speed, 3)}
-        for w in words
-    ]
+def shift_words(words: list[dict], offset: float, speed: float = 1.0,
+                limit: Optional[float] = None) -> list[dict]:
+    """Đổi mốc chữ của 1 câu sang mốc tuyệt đối trong tập: chia cho hệ số atempo rồi cộng offset.
+
+    `limit` = độ dài thật của câu sau xử lý (giây): mốc nào vượt quá bị kẹp về offset + limit,
+    để từ cuối câu không tràn sang câu sau (ElevenLabs hay để mốc ký tự cuối dài, và khi cắt đuôi lặng).
+    """
+    out = []
+    for w in words:
+        st, en = offset + w["start"] / speed, offset + w["end"] / speed
+        if limit is not None:
+            cap = offset + limit
+            st, en = min(st, cap), min(en, cap)
+        out.append({**w, "start": round(st, 3), "end": round(en, 3)})
+    return out
 
 
 # ---------------------------------------------------------------------------
@@ -248,3 +259,65 @@ class VieNeuTTS:
 
     def close(self) -> None:
         self._tts = None
+
+
+# ---------------------------------------------------------------------------
+# Bộ đệm giọng từng câu (tiết kiệm ký tự ElevenLabs)
+# ---------------------------------------------------------------------------
+
+def tts_cache_key(engine_name: str, text: str, settings: Optional[dict] = None) -> str:
+    """Khoá đệm = engine + văn bản gửi TTS + cấu hình giọng (voice/model/format/settings).
+
+    Cố ý KHÔNG tính previous_text/next_text: sửa một câu không làm thu lại các câu bên cạnh.
+    Hệ số atempo cũng không nằm trong khoá vì đệm lưu audio gốc (trước atempo).
+    """
+    blob = json.dumps({"engine": engine_name, "text": text, "settings": settings or {}},
+                      ensure_ascii=False, sort_keys=True)
+    return hashlib.sha256(blob.encode("utf-8")).hexdigest()[:20]
+
+
+class CachedTTS:
+    """Bọc một engine TTS: câu đã thu (cùng văn bản + cấu hình) thì lấy lại từ đệm, không gọi API."""
+
+    def __init__(self, inner, cache_dir: Path, settings: Optional[dict] = None) -> None:
+        self.inner = inner
+        self.cache_dir = Path(cache_dir)
+        self.cache_dir.mkdir(parents=True, exist_ok=True)
+        self.settings = settings or {}
+        self.name = inner.name
+        self.cache_hits = 0
+        self.cache_misses = 0
+
+    @property
+    def chars_sent(self) -> int:
+        return getattr(self.inner, "chars_sent", 0)
+
+    @property
+    def sample_rate(self):
+        return getattr(self.inner, "sample_rate", None)
+
+    def __repr__(self) -> str:
+        return f"CachedTTS({self.inner!r}, cache_dir={str(self.cache_dir)!r})"
+
+    def synth(self, text: str, out_stem: Path, previous_text=None, next_text=None) -> SynthResult:
+        key = tts_cache_key(self.name, text, self.settings)
+        meta_path = self.cache_dir / f"{key}.json"
+        if meta_path.exists():
+            meta = json.loads(meta_path.read_text(encoding="utf-8"))
+            cached_audio = self.cache_dir / meta["audio"]
+            if cached_audio.exists():
+                out_path = Path(str(out_stem) + cached_audio.suffix)
+                shutil.copyfile(cached_audio, out_path)
+                self.cache_hits += 1
+                return SynthResult(audio_path=out_path, words=meta.get("words"))
+        res = self.inner.synth(text, out_stem, previous_text=previous_text, next_text=next_text)
+        self.cache_misses += 1
+        audio_name = f"{key}{Path(res.audio_path).suffix}"
+        shutil.copyfile(res.audio_path, self.cache_dir / audio_name)
+        meta_path.write_text(json.dumps({"text": text, "engine": self.name, "audio": audio_name,
+                                         "words": res.words}, ensure_ascii=False, indent=1), encoding="utf-8")
+        return res
+
+    def close(self) -> None:
+        if hasattr(self.inner, "close"):
+            self.inner.close()

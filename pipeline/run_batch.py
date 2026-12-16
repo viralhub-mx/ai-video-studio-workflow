@@ -31,7 +31,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from text_prep import (  # noqa: E402
     DEFAULT_TTS_CONFIG, apply_pronunciations, load_env_file, load_pronunciations, load_tts_config, remap_words,
 )
-from tts_engines import ElevenLabsTTS, TTSConfigError, VieNeuTTS, shift_words  # noqa: E402
+from tts_engines import CachedTTS, ElevenLabsTTS, TTSConfigError, VieNeuTTS, shift_words  # noqa: E402
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 TEMPLATE_DIR = REPO_ROOT / "template"
@@ -76,6 +76,29 @@ def get_duration(ffprobe: str, path: Path) -> float:
     return float(p.stdout.strip())
 
 
+def parse_tail_silence(silencedetect_log: str, duration: float) -> float | None:
+    """Từ log `silencedetect`, trả mốc bắt đầu đoạn lặng kéo tới hết file (đuôi câu), hoặc None nếu đuôi có tiếng."""
+    starts = [float(x) for x in re.findall(r"silence_start:\s*(-?\d+(?:\.\d+)?)", silencedetect_log)]
+    ends = [float(x) for x in re.findall(r"silence_end:\s*(-?\d+(?:\.\d+)?)", silencedetect_log)]
+    if not starts:
+        return None
+    last_start = starts[-1]
+    # Đoạn lặng cuối chưa đóng (không có silence_end sau nó) hoặc đóng sát cuối file → là đuôi lặng.
+    if len(ends) < len(starts) or ends[-1] >= duration - 0.02:
+        return max(0.0, last_start)
+    return None
+
+
+def tail_trim_point(ffmpeg: str, path: Path, duration: float, margin: float, noise_db: float = -45.0) -> float:
+    """Điểm cắt đuôi = lúc hết tiếng + margin (không dùng silenceremove; chỉ cắt cứng phần lặng cuối file)."""
+    log = run_cmd([ffmpeg, "-hide_banner", "-i", str(path), "-af",
+                   f"silencedetect=n={noise_db}dB:d=0.08", "-f", "null", "-"]).stderr
+    tail = parse_tail_silence(log, duration)
+    if tail is None:
+        return duration
+    return min(duration, tail + margin)
+
+
 def collect_inputs(input_path: Path) -> list[Path]:
     if input_path.is_file():
         return [input_path]
@@ -106,6 +129,14 @@ def main() -> None:
                         help="Hệ số tốc độ hậu kỳ FFmpeg atempo (giữ cao độ). Mặc định speed_factor trong tts.json "
                              "(ElevenLabs 1.10 vì eleven_v4 bỏ qua voice_settings.speed; VieNeu 0.97)")
     parser.add_argument("--tts-mode", default=None, help="Chế độ VieNeu-TTS: v3turbo (48 kHz) hoặc v3nano (24 kHz, cho máy yếu)")
+    parser.add_argument("--tts-cache", default=None,
+                        help="Thư mục đệm giọng từng câu (mặc định <output-root>/_tts_cache). Câu không đổi thì không gọi lại API")
+    parser.add_argument("--no-tts-cache", action="store_true", help="Tắt đệm giọng, luôn thu lại mọi câu")
+    parser.add_argument("--trim-tail", type=float, default=None, metavar="GIÂY",
+                        help="Cắt phần lặng ở đuôi mỗi câu TTS, chừa lại GIÂY (tính sau atempo, vd 0.1). "
+                             "Không dùng silenceremove: chỉ cắt cứng sau điểm hết tiếng + fade 25 ms")
+    parser.add_argument("--tts-only", action="store_true",
+                        help="Chỉ thu giọng + mốc chữ (Khâu 3, để Asset QA nghe trước), chép voice ra thư mục tập, không dựng hình")
     parser.add_argument("--concurrency", type=int, default=4, help="Số luồng dựng hình Remotion")
     args = parser.parse_args()
 
@@ -155,6 +186,16 @@ def main() -> None:
     except TTSConfigError as e:
         print(f"LỖI CẤU HÌNH GIỌNG: {e}")
         sys.exit(2)
+
+    if not args.no_tts_cache:
+        cache_dir = Path(args.tts_cache).resolve() if args.tts_cache else out_root / "_tts_cache"
+        if engine == "elevenlabs":
+            cache_settings = {"voice_id": tts.voice_id, "model_id": tts.model_id, "output_format": tts.output_format,
+                              "voice_settings": tts.voice_settings, "language_code": tts.language_code}
+        else:
+            cache_settings = {"voice": voice, "mode": mode}
+        tts = CachedTTS(tts, cache_dir, cache_settings)
+        print(f"Đệm giọng từng câu: {cache_dir}")
 
     prepared_jobs = []
 
@@ -206,16 +247,20 @@ def main() -> None:
                 raw_wav = res.audio_path
 
                 raw_dur = get_duration(ffprobe, raw_wav)
-                target_dur = raw_dur / speed
+                keep_raw = raw_dur
+                if args.trim_tail is not None:
+                    keep_raw = tail_trim_point(ffmpeg, raw_wav, raw_dur, args.trim_tail * speed)
+                target_dur = keep_raw / speed
                 fade_out_start = max(0.05, target_dur - 0.025)
                 # KHÔNG dùng silenceremove để giữ trọn âm cuối ấm áp
-                af = f"atempo={speed:.2f},afade=t=in:st=0:d=0.015,afade=t=out:st={fade_out_start:.3f}:d=0.025"
+                trim = f"atrim=0:{keep_raw:.3f}," if keep_raw < raw_dur else ""
+                af = f"{trim}atempo={speed:.2f},afade=t=in:st=0:d=0.015,afade=t=out:st={fade_out_start:.3f}:d=0.025"
                 run_cmd([ffmpeg, "-y", "-i", str(raw_wav), "-af", af, "-ar", "48000", "-ac", "1", str(clean_wav)])
                 dur = get_duration(ffprobe, clean_wav)
                 line_words = remap_words(res.words, prepared)
                 if line_words:
                     # Mốc API tính trên audio gốc → chia cho hệ số atempo rồi cộng vị trí câu trong tập.
-                    ep_words.extend(shift_words(line_words, cursor, speed))
+                    ep_words.extend(shift_words(line_words, cursor, speed, limit=dur))
                 else:
                     words_complete = False
 
@@ -307,10 +352,21 @@ def main() -> None:
 
     if hasattr(tts, "chars_sent"):
         print(f"  [TTS] Đã gửi {tts.chars_sent} ký tự văn bản tới {tts.name} (chưa tính previous_text/next_text)")
+    if isinstance(tts, CachedTTS):
+        print(f"  [TTS] Đệm giọng: dùng lại {tts.cache_hits} câu, thu mới {tts.cache_misses} câu")
     # Giải phóng bộ nhớ TTS trước khi dựng hình Remotion
     if hasattr(tts, "close"):
         tts.close()
     del tts
+
+    if args.tts_only:
+        for job in prepared_jobs:
+            kept = job["ep_dir"] / f"voice_{job['id']}.mp3"
+            shutil.copyfile(job["voice_mp3"], kept)
+            job["voice_mp3"].unlink()
+            print(f"  [TTS-ONLY] {job['id']}: {job['duration']:.2f}s → {kept}")
+        print("Đã dừng sau Pha 1 (--tts-only). Chạy lại không cờ này để dựng hình; câu không đổi sẽ lấy từ đệm.")
+        return
 
     # ============================================================
     # PHA 2: DỰNG HÌNH REMOTION + ĐÓNG GÓI 3 GIÂY + ẢNH LƯỚI 9 KHUNG

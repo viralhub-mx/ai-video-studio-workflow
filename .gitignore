@@ -28,3 +28,6 @@ template/public/bgm.mp3
 Thumbs.db
 .tools/
 !template/public/sfx/*.wav
+
+# Ảnh tư liệu theo tập (ảnh chụp bên thứ ba, không đưa vào repo)
+template/public/episodes/
