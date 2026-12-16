@@ -1,0 +1,151 @@
+{
+  "id": "hvecom-sample",
+  "_ghi_chu": "Tập mẫu ~30 giây cho kênh Học viện Ecom (giọng ElevenLabs, atempo 1.10). Không dùng số liệu thống kê.",
+  "scenes": [
+    {
+      "id": "s1_hook",
+      "badge": "HỌC VIỆN ECOM · BÁN HÀNG TRÊN SÀN",
+      "layout": "hook_stat",
+      "sfx": "none",
+      "pause_after": 0.6,
+      "data": {
+        "leftVal": "ẢNH MỜ",
+        "leftSub": "KHÁCH LƯỚT QUA",
+        "arrow": "→",
+        "rightVal": "ẢNH RÕ",
+        "rightSub": "KHÁCH BẤM XEM",
+        "rightColor": "green",
+        "punchline": "TRANG SẢN PHẨM = NGƯỜI BÁN THAY BẠN"
+      },
+      "lines": [
+        {
+          "tts": "Cùng một món hàng, shop này bán đều, shop kia im lặng.",
+          "cap": "Cùng một món hàng, shop này bán đều, shop kia im lặng?",
+          "hl": [
+            "bán",
+            "đều",
+            "im",
+            "lặng"
+          ]
+        },
+        {
+          "tts": "Khác biệt nằm ở trang sản phẩm. Học viện Ecom gợi ý ba điểm cần kiểm.",
+          "cap": "Học viện Ecom gợi ý 3 điểm cần kiểm trên trang sản phẩm.",
+          "hl": [
+            "Ecom",
+            "3",
+            "điểm",
+            "kiểm"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "s2_steps",
+      "badge": "3 ĐIỂM CẦN KIỂM",
+      "layout": "flow_steps",
+      "title": "Kiểm 3 điểm trên",
+      "highlightTitle": "trang sản phẩm",
+      "sfx": "tach",
+      "pause_after": 0.6,
+      "data": {
+        "steps": [
+          {
+            "num": "1",
+            "title": "Ảnh bìa rõ, nền sạch",
+            "sub": "Khách lướt rất nhanh, ảnh đầu tiên giữ họ lại"
+          },
+          {
+            "num": "2",
+            "title": "Tiêu đề có đúng từ khóa",
+            "sub": "Viết theo cách khách gõ tìm, không nhồi từ"
+          },
+          {
+            "num": "3",
+            "title": "Mô tả trả lời sẵn thắc mắc",
+            "sub": "Kích thước, chất liệu, cách đổi trả"
+          }
+        ]
+      },
+      "lines": [
+        {
+          "tts": "Một, ảnh bìa phải rõ và nền sạch để khách dừng lại.",
+          "cap": "Một: ảnh bìa rõ, nền sạch để khách dừng lại.",
+          "hl": [
+            "Một",
+            "ảnh",
+            "bìa"
+          ]
+        },
+        {
+          "tts": "Hai, tiêu đề có đúng từ khóa khách hay tìm.",
+          "cap": "Hai: tiêu đề có đúng từ khóa khách hay tìm.",
+          "hl": [
+            "Hai",
+            "tiêu",
+            "đề",
+            "từ",
+            "khóa"
+          ]
+        },
+        {
+          "tts": "Ba, mô tả trả lời sẵn kích thước, chất liệu và cách đổi trả.",
+          "cap": "Ba: mô tả trả lời sẵn kích thước, chất liệu, đổi trả.",
+          "hl": [
+            "Ba",
+            "mô",
+            "tả"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "s3_warm",
+      "badge": "HỌC VIỆN ECOM · BÁN HÀNG TRÊN SÀN",
+      "layout": "warm_text",
+      "sfx": "none",
+      "pause_after": 0.6,
+      "data": {
+        "line1": "Khách không hỏi trực tiếp được bạn.",
+        "line2": "Trang sản phẩm phải trả lời thay."
+      },
+      "lines": [
+        {
+          "tts": "Khách không thể hỏi bạn trực tiếp, nên trang sản phẩm phải trả lời thay.",
+          "cap": "",
+          "hl": [],
+          "hideCaption": true
+        }
+      ]
+    },
+    {
+      "id": "s4_cta",
+      "badge": "HỌC VIỆN ECOM",
+      "layout": "cta_choice",
+      "sfx": "ting",
+      "pause_after": 0.9,
+      "data": {
+        "heading": "Shop bạn cần sửa điểm nào trước?",
+        "choices": [
+          {
+            "num": "1",
+            "label": "Ảnh bìa chưa nổi bật"
+          },
+          {
+            "num": "2",
+            "label": "Tiêu đề thiếu từ khóa"
+          }
+        ],
+        "cta": "Bình luận 1 hoặc 2 nhé!"
+      },
+      "lines": [
+        {
+          "tts": "Shop bạn cần sửa ảnh bìa hay tiêu đề trước, bình luận số một hoặc hai nhé.",
+          "cap": "",
+          "hl": [],
+          "hideCaption": true
+        }
+      ]
+    }
+  ]
+}
