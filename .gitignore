@@ -27,3 +27,4 @@ template/public/bgm.mp3
 .DS_Store
 Thumbs.db
 .tools/
+!template/public/sfx/*.wav
