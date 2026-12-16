@@ -9,8 +9,9 @@
  *
  * Layout của từng cảnh:
  *   compare_count : data.a / data.b = {name, tags[], value, decimals?, unit, logo?}, data.source (bắt buộc có nguồn)
- *   list_card     : data = {num, title, tag, desc, proof: {image?, window?, lines?[], badge?}}
- *   cta_comment   : data = {keyword, reward, question, choices[], series}
+ *   list_card     : data = {num, title, tag, desc, proof: {image? (trong public/), height?, window?, lines?[], badge?, caption? (nguồn + ngày chụp)}}
+ *   cta_comment   : data = {keyword, reward, question, choices[], series, lead?='Bình luận', trail?='nhận'}
+ *                   (lead/trail = '' để ẩn; vd. lead 'Nhận ở', keyword 'BÌNH LUẬN GHIM', trail '')
  */
 import React from 'react';
 import {
@@ -51,7 +52,9 @@ const CARD_LEFT = 54;
 const CARD_W = 1080 - CARD_LEFT * 2;
 const TOP_Y = 250; // dưới vùng UI phía trên của TikTok/Reels
 const CAPTION_Y = 1150;
-const MASCOT_Y = 1330;
+// Linh vật nằm trọn trên vùng an toàn đáy 18% (1920 - 346 = 1574px): 1260 + 300 = 1560.
+const MASCOT_Y = 1260;
+const MASCOT_SIZE = 300;
 
 /** Định dạng số kiểu Việt Nam: 1.234,5 */
 export const formatViNumber = (v: number, decimals = 0): string => {
@@ -221,7 +224,7 @@ const ProofPanel: React.FC<{ P: StackPalette; proof: any }> = ({ P, proof }) => 
         ) : null}
       </div>
       {proof.image ? (
-        <Img src={staticFile(proof.image)} style={{ width: '100%', height: proof.height || 420, objectFit: 'cover', display: 'block' }} />
+        <Img src={staticFile(proof.image)} style={{ width: '100%', height: proof.height || 420, objectFit: 'cover', objectPosition: 'top', display: 'block' }} />
       ) : (
         <div style={{ padding: '22px 24px', display: 'flex', flexDirection: 'column', gap: 12 }}>
           {(proof.lines || ['TODO: ảnh chụp màn hình thật (Khâu 3)']).map((ln: string, i: number) => (
@@ -231,6 +234,11 @@ const ProofPanel: React.FC<{ P: StackPalette; proof: any }> = ({ P, proof }) => 
           ))}
         </div>
       )}
+      {proof.caption ? (
+        <div style={{ fontSize: 20, fontWeight: 700, color: P.muted, padding: '8px 18px 10px', borderTop: `2px solid ${P.cardBorder}` }}>
+          {proof.caption}
+        </div>
+      ) : null}
     </div>
   );
 };
@@ -347,11 +355,11 @@ const CtaComment: React.FC<{ P: StackPalette; scene: StackScene; frame: number; 
           transform: `translateY(${interpolate(l1, [0, 1], [80, 0])}px)`,
         }}
       >
-        <div style={{ ...H, fontSize: 48, color: P.ink }}>Bình luận</div>
+        {d.lead !== '' ? <div style={{ ...H, fontSize: 48, color: P.ink }}>{d.lead ?? 'Bình luận'}</div> : null}
         <div style={{ ...H, fontSize: 52, background: P.emphasis, color: P.emphasisInk, padding: '2px 22px', borderRadius: 14 }}>
           {d.keyword}
         </div>
-        <div style={{ ...H, fontSize: 48, color: P.ink }}>nhận</div>
+        {d.trail !== '' ? <div style={{ ...H, fontSize: 48, color: P.ink }}>{d.trail ?? 'nhận'}</div> : null}
         <div style={{ fontSize: 34, fontWeight: 800, color: P.accent, width: '100%', lineHeight: 1.25 }}>{d.reward}</div>
       </div>
       {l2 > 0.01 ? (
@@ -507,7 +515,7 @@ export const StackTemplate: React.FC<StackProps> = ({ theme = 'light', audioFile
       <MiddleCaption P={P} cap={cap} frame={frame} fps={fps} />
 
       <div style={{ position: 'absolute', top: MASCOT_Y, left: 0, right: 0, display: 'flex', justifyContent: 'center' }}>
-        <Mascot pose={pose} poseStartFrame={poseStart} theme={theme} config={mascot} />
+        <Mascot pose={pose} poseStartFrame={poseStart} theme={theme} config={mascot} size={MASCOT_SIZE} />
       </div>
     </AbsoluteFill>
   );
