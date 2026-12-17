@@ -72,7 +72,7 @@ export const THEME = {
 
 /**
  * Bảng màu cho khuôn dựng "stack" (thẻ chồng + phụ đề giữa + linh vật).
- * Chọn qua kịch bản JSON: "theme": "light" | "navy". Mọi màu lấy từ BRAND.
+ * Chọn qua kịch bản JSON: "theme": "cream" | "light" | "navy". Màu nhấn lấy từ BRAND.
  */
 export type StackPalette = {
   bg: string;
@@ -89,9 +89,35 @@ export type StackPalette = {
   captionHl: string; // từ khoá trong phụ đề
   captionHlBg: string; // nền "bút dạ" sau từ khoá (trong suốt nếu không dùng)
   shadow: string;
+  secondary: string; // màu phụ: chỉ dùng cho vế so sánh thứ 2
+  marker: string; // nền "bút dạ" sau số liệu (không dùng làm màu chữ)
 };
 
-export const STACK_THEMES: Record<'light' | 'navy', StackPalette> = {
+export type StackThemeName = 'cream' | 'light' | 'navy';
+
+export const STACK_THEMES: Record<StackThemeName, StackPalette> = {
+  // Kem (mặc định khuôn stack từ MẸO ECOM 001 v2): 1 màu nhấn duy nhất là navy.
+  // Nền kem #F1EEE7 có lưới ô mờ, chữ đen; navy cho từ khoá phụ đề, số lớn 01..0N, pill nhãn;
+  // vàng #ffd040 KHÔNG làm màu chữ (thiếu tương phản trên kem) — chỉ làm nền bút dạ sau số liệu, huy hiệu VS, ngôi sao;
+  // #0570d0 chỉ dùng phụ (vế so sánh thứ 2).
+  cream: {
+    bg: '#F1EEE7',
+    grid: 'rgba(20, 20, 20, 0.055)',
+    cardBg: '#FFFFFF',
+    cardBorder: 'rgba(20, 20, 20, 0.08)',
+    ink: '#141414',
+    muted: 'rgba(20, 20, 20, 0.62)',
+    accent: BRAND.navy,
+    accentInk: '#FFFFFF',
+    emphasis: BRAND.yellow,
+    emphasisInk: '#141414',
+    captionInk: '#141414',
+    captionHl: BRAND.navy,
+    captionHlBg: 'rgba(255, 208, 64, 0.70)',
+    shadow: '0 10px 26px rgba(20, 20, 20, 0.10), 0 2px 6px rgba(20, 20, 20, 0.06)',
+    secondary: BRAND.blue,
+    marker: 'rgba(255, 208, 64, 0.85)',
+  },
   // Nền sáng mới: xanh nhạt #d0e2f3, nhấn #0570d0 / #042d84, nhấn mạnh #ffd040.
   light: {
     bg: BRAND.sky,
@@ -109,6 +135,8 @@ export const STACK_THEMES: Record<'light' | 'navy', StackPalette> = {
     // Vàng trên nền sáng thiếu tương phản nếu làm màu chữ → dùng làm vệt bút dạ phía sau.
     captionHlBg: 'rgba(255, 208, 64, 0.55)',
     shadow: '0 18px 40px rgba(4, 45, 132, 0.16)',
+    secondary: BRAND.navy,
+    marker: 'rgba(255, 208, 64, 0.55)',
   },
   // Nền xanh đậm (giữ nhận diện cũ).
   navy: {
@@ -126,6 +154,8 @@ export const STACK_THEMES: Record<'light' | 'navy', StackPalette> = {
     captionHl: BRAND.yellow,
     captionHlBg: 'transparent',
     shadow: '0 22px 48px rgba(0, 0, 0, 0.40)',
+    secondary: BRAND.navy,
+    marker: 'rgba(255, 208, 64, 0.55)',
   },
 };
 
