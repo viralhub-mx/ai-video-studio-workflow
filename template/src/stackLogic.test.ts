@@ -122,6 +122,7 @@ test('thẻ quà: dòng đầu rõ, dòng sau mờ dần', () => {
 
 test('bố cục 3 tầng: không chồng nhau, trong vùng an toàn, thẻ ~40% chiều cao', () => {
   assert.ok(zonesAreValid());
+  assert.ok(ZONES.mascot.top + ZONES.mascot.size <= 1574 - 8, 'linh vật cách mép vùng an toàn đáy ≥ 8 px');
   const cardShare = (ZONES.cards.bottom - ZONES.cards.top) / 1920;
   assert.ok(cardShare > 0.35 && cardShare < 0.45, String(cardShare));
 });

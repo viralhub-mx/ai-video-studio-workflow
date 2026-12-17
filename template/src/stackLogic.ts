@@ -17,9 +17,9 @@ export const ZONES = {
   /** TRÊN (~40%): thẻ xếp chồng. */
   cards: { top: 252, bottom: 990 },
   /** GIỮA: phụ đề 1–2 dòng. */
-  caption: { top: 994, bottom: 1150 },
+  caption: { top: 994, bottom: 1144 },
   /** DƯỚI (~35% kể cả vùng đáy của nền tảng): linh vật, nằm trọn trên vùng an toàn đáy. */
-  mascot: { top: 1152, size: 420 },
+  mascot: { top: 1144, size: 420 }, // đáy 1564: cách mép vùng an toàn đáy 10 px
 } as const;
 
 export const CARD_LEFT = 54;
@@ -174,7 +174,7 @@ export const mascotIconFor = (pose: MascotPose, source: 'svg' | 'png', icons: bo
 // ---------------------------------------------------------------------------
 // Thẻ quà: dòng nào rõ, dòng nào mờ
 // ---------------------------------------------------------------------------
-export const giftRowBlur = (rowIdx: number, visible: number): number => (rowIdx < visible ? 0 : Math.min(7, 4 + (rowIdx - visible)));
+export const giftRowBlur = (rowIdx: number, visible: number): number => (rowIdx < visible ? 0 : Math.min(5, 3 + (rowIdx - visible) * 0.5));
 
 // ---------------------------------------------------------------------------
 // Chữ trên biển của tư thế 'sign' (ảnh PNG có biển trống)

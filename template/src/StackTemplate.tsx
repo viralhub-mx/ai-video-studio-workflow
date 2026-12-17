@@ -8,7 +8,7 @@
  *   DƯỚI (~35%) : linh vật đổi tư thế theo từng câu (`pose` trong kịch bản).
  *
  * Layout của từng cảnh (`data`):
- *   compare_count : a / b = {name, tags[], value, decimals?, unit, sign?: 'always'|'auto', logo?}, source (bắt buộc),
+ *   compare_count : a / b = {name, tags[], value, decimals?, unit, suffix?, sign?: 'always'|'auto', logo? | icon?: 'trend'|'store'}, source (bắt buộc),
  *                   bAt? (chỉ số câu hiện vế B, mặc định 1), sfxAt?
  *   teaser        : {kicker?, title, slots: [{num, label}], slotsAt? (câu), hideLabels?, note?, noteAt? (câu)}
  *   list_card     : {num, title, tag, desc?, proof: {image? (trong public/), height?, window?, badge?, caption?, focus?, todo?}}
@@ -123,7 +123,13 @@ const CountCard: React.FC<{ P: StackPalette; side: any; color: string; frame: nu
           alignItems: 'center', justifyContent: 'center', overflow: 'hidden', ...H, fontSize: 42, flexShrink: 0,
         }}
       >
-        {side?.logo ? <Img src={staticFile(side.logo)} style={{ width: '100%', height: '100%', objectFit: 'cover' }} /> : String(side?.name || '?').slice(0, 1)}
+        {side?.logo ? (
+          <Img src={staticFile(side.logo)} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+        ) : side?.icon ? (
+          <SideIcon icon={side.icon} />
+        ) : (
+          String(side?.name || '?').slice(0, 1)
+        )}
       </div>
       <div style={{ flex: 1, minWidth: 0 }}>
         <div style={{ ...H, fontSize: 46, color: P.ink, lineHeight: 1.1 }}>{side?.name}</div>
@@ -145,6 +151,26 @@ const CountCard: React.FC<{ P: StackPalette; side: any; color: string; frame: nu
     </div>
   );
 };
+
+/** Biểu tượng vẽ tay trong vòng tròn của thẻ so sánh (khi không dùng logo): 'trend' biểu đồ tăng, 'store' cửa hàng. */
+const SideIcon: React.FC<{ icon: string }> = ({ icon }) => (
+  <svg viewBox="0 0 100 100" width="62" height="62" fill="none" stroke="#FFFFFF" strokeWidth="8" strokeLinecap="round" strokeLinejoin="round">
+    {icon === 'store' ? (
+      <>
+        <path d="M14 40 L22 16 H78 L86 40" />
+        <path d="M14 40 C14 50 32 50 32 40 C32 50 50 50 50 40 C50 50 68 50 68 40 C68 50 86 50 86 40" />
+        <path d="M20 50 V84 H80 V50" />
+        <path d="M42 84 V64 H58 V84" />
+      </>
+    ) : (
+      <>
+        <path d="M14 82 H86" />
+        <path d="M18 66 L40 46 L54 58 L82 28" />
+        <path d="M64 28 H82 V46" />
+      </>
+    )}
+  </svg>
+);
 
 const CompareCount: React.FC<{ ctx: Ctx }> = ({ ctx }) => {
   const { P, scene, frame, fps } = ctx;
@@ -203,7 +229,7 @@ const Teaser: React.FC<{ ctx: Ctx }> = ({ ctx }) => {
                 }}
               >
                 <div style={{ ...H, fontSize: 52, color: P.accent, lineHeight: 1 }}>{s.num}</div>
-                <div style={{ fontSize: 30, fontWeight: 800, color: P.ink, lineHeight: 1.15 }}>{d.hideLabels ? '?' : s.label}</div>
+                <div style={{ fontSize: 30, fontWeight: 800, color: P.ink, lineHeight: 1.15, textWrap: 'balance' }}>{d.hideLabels ? '?' : s.label}</div>
               </div>
             );
           })}
@@ -328,8 +354,8 @@ const Gift: React.FC<{ ctx: Ctx }> = ({ ctx }) => {
             <div
               key={i}
               style={{
-                display: 'flex', alignItems: 'center', gap: 16, padding: '13px 0', borderBottom: `2px solid ${P.cardBorder}`,
-                filter: blur ? `blur(${blur}px)` : undefined, opacity: e * (blur ? 0.75 : 1),
+                display: 'flex', alignItems: 'center', gap: 16, padding: '10px 0', borderBottom: `2px solid ${P.cardBorder}`,
+                filter: blur ? `blur(${blur}px)` : undefined, opacity: e * (blur ? 0.85 : 1),
               }}
             >
               <div style={{ width: 34, height: 34, borderRadius: 8, border: `3px solid ${P.accent}`, flexShrink: 0 }} />
@@ -500,7 +526,8 @@ const MiddleCaption: React.FC<{ P: StackPalette; cap: StackCaption | null; frame
       style={{
         position: 'absolute', top: ZONES.caption.top, height: ZONES.caption.bottom - ZONES.caption.top, left: 50, right: 50,
         display: 'flex', alignItems: 'center', justifyContent: 'center',
-        transform: `scale(${0.94 + 0.06 * pop})`, opacity: Math.min(1, pop * 1.4),
+        // câu mới hiện ngay (không mờ từ 0) để giữa 2 câu không có khung trống phụ đề
+        transform: `scale(${0.94 + 0.06 * pop})`, opacity: Math.min(1, 0.6 + pop),
       }}
     >
       <div style={{ textAlign: 'center', textWrap: 'balance', lineHeight: 1.18, maxWidth: 980 }}>
