@@ -174,4 +174,4 @@ export const mascotIconFor = (pose: MascotPose, source: 'svg' | 'png', icons: bo
 // ---------------------------------------------------------------------------
 // Thẻ quà: dòng nào rõ, dòng nào mờ
 // ---------------------------------------------------------------------------
-export const giftRowBlur = (rowIdx: number, visible: number): number => (rowIdx < visible ? 0 : Math.min(9, 5 + (rowIdx - visible) * 2));
+export const giftRowBlur = (rowIdx: number, visible: number): number => (rowIdx < visible ? 0 : Math.min(7, 4 + (rowIdx - visible)));

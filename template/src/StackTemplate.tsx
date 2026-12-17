@@ -110,10 +110,11 @@ const Pill: React.FC<{ P: StackPalette; children: React.ReactNode; outline?: boo
 // ---------------------------------------------------------------------------
 // compare_count: 2 vế + huy hiệu VS, số tự đếm lên
 // ---------------------------------------------------------------------------
-const CountCard: React.FC<{ P: StackPalette; side: any; color: string; frame: number; startF: number }> = ({ P, side, color, frame, startF }) => {
-  const v = countUpValue(Number(side?.value || 0), frame, startF, COUNT_FRAMES);
+const CountCard: React.FC<{ P: StackPalette; side: any; color: string; frame: number; startF: number; cover?: boolean }> = ({ P, side, color, frame, startF, cover }) => {
+  // cover: khung 0 (ảnh bìa trên feed) hiện sẵn số cuối; từ khung 1 mới đếm từ 0 (1 khung = 33 ms, không thấy chớp).
+  const v = cover && frame === 0 ? Number(side?.value || 0) : countUpValue(Number(side?.value || 0), frame, startF + (cover ? 1 : 0), COUNT_FRAMES);
   const sign = side?.sign === 'always' ? 'always' : 'auto';
-  const settled = frame >= startF + COUNT_FRAMES;
+  const settled = (cover && frame === 0) || frame >= startF + COUNT_FRAMES + (cover ? 1 : 0);
   return (
     <div style={cardStyle(P, { width: CARD_W, padding: '24px 28px', display: 'flex', alignItems: 'center', gap: 22 })}>
       <div
@@ -155,7 +156,7 @@ const CompareCount: React.FC<{ ctx: Ctx }> = ({ ctx }) => {
   const bIn = sp(frame - bStartF - 2, fps, 18, 150);
   return (
     <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 18 }}>
-      <CountCard P={P} side={d.a} color={P.accent} frame={frame} startF={aStart} />
+      <CountCard P={P} side={d.a} color={P.accent} frame={frame} startF={aStart} cover={scene.start <= 0.5} />
       {/* Giữ chỗ thẻ B từ đầu để dòng nguồn không nhảy */}
       <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', opacity: showB ? bIn : 0, transform: `translateY(${(1 - bIn) * 50}px)` }}>
         <div
@@ -341,8 +342,8 @@ const Gift: React.FC<{ ctx: Ctx }> = ({ ctx }) => {
       {/* lớp mờ dần phía dưới + nút */}
       <div
         style={{
-          position: 'absolute', left: 0, right: 0, bottom: 0, height: 210,
-          background: `linear-gradient(rgba(255,255,255,0), rgba(255,255,255,0.92) 60%)`, display: 'flex', alignItems: 'flex-end', justifyContent: 'center', paddingBottom: 30,
+          position: 'absolute', left: 0, right: 0, bottom: 0, height: 130,
+          background: `linear-gradient(rgba(255,255,255,0), rgba(255,255,255,0.9) 70%)`, display: 'flex', alignItems: 'flex-end', justifyContent: 'center', paddingBottom: 30,
         }}
       >
         <div style={{ ...H, fontSize: 36, background: P.ink, color: '#FFFFFF', padding: '12px 34px', borderRadius: 999, transform: `scale(${frame >= btnF + 8 ? btn : 0})`, boxShadow: P.shadow, letterSpacing: 0.6 }}>
