@@ -5,6 +5,12 @@ Hiện **chưa có hình chính thức**; khuôn "stack" tự vẽ hình giữ c
 Khi có bộ ảnh: đặt PNG nền trong suốt, cùng khung (khuyên dùng vuông 1024×1024, nhân vật đứng giữa, chân chạm đáy),
 đặt tên đúng tư thế, rồi thêm vào kịch bản: `"mascot": {"mode": "png"}`.
 
+- Tư thế nào **chưa có file** thì khuôn tự dùng hình giữ chỗ SVG cho tư thế đó (bộ ảnh vẽ dở vẫn dựng được).
+- Khuôn vẽ thêm **biểu tượng cảm xúc nhỏ** cạnh đầu linh vật: question → "?", surprise → "!!", idea → bóng đèn,
+  heart → tim, point → lấp lánh. Nếu bộ PNG đã vẽ sẵn các biểu tượng này thì đặt `"mascot": {"mode": "png", "icons": false}`.
+- Thư mục khác `public/mascot/`: `"dir": "ten-thu-muc"`.
+- Kịch bản gán tư thế cho từng câu bằng `"pose"` trong mỗi dòng `lines[]`.
+
 | File | Tư thế | Dùng khi lời thoại… |
 |---|---|---|
 | idle.png | đứng thường | dẫn ý bình thường |

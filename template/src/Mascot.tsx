@@ -1,71 +1,125 @@
 /**
  * Mascot.tsx — Linh vật tầng dưới của khuôn "stack".
  *
- * CHƯA có hình chính thức: mặc định vẽ hình giữ chỗ bằng SVG (một chiếc túi mua hàng theo màu
- * Học viện Ecom). Khi có bộ ảnh thật, đặt PNG nền trong suốt vào `template/public/mascot/<tư thế>.png`
- * và đặt `"mascot": {"mode": "png"}` trong kịch bản — khuôn sẽ dùng ảnh thay cho SVG.
+ * Hai chế độ (kịch bản: "mascot": {"mode": "svg" | "png", "dir"?, "icons"?, "signText"?}):
+ *  - "svg" (mặc định): hình giữ chỗ tự vẽ (túi mua hàng theo màu Học viện Ecom).
+ *  - "png": đọc `public/<dir>/<tư thế>.png` (mặc định dir = "mascot", xem public/mascot/README.md).
+ *    Tư thế nào CHƯA có file thì tự về hình giữ chỗ SVG (bộ PNG vẽ dở vẫn dựng được).
+ *    Ảnh PNG được vẽ thêm biểu tượng cảm xúc nhỏ (?, !!, bóng đèn, tim, lấp lánh) cạnh đầu;
+ *    nếu bộ PNG đã vẽ sẵn biểu tượng thì đặt "icons": false.
  *
- * Tư thế (pose): idle · question (?) · surprise (!!) · point (chỉ tay) · magnify (kính lúp)
- *                idea (bóng đèn) · heart (thả tim) · sign (giơ biển)
+ * Tư thế (pose): idle · question · surprise · point · magnify · idea · heart · sign
  */
 import React from 'react';
-import { Img, spring, staticFile, useCurrentFrame, useVideoConfig } from 'remotion';
-import { THEME } from './theme';
+import { Img, getStaticFiles, spring, staticFile, useCurrentFrame, useVideoConfig } from 'remotion';
+import { MASCOT_POSES, MascotIcon, MascotPose, mascotIconFor, resolveMascotSource } from './stackLogic';
+import { StackThemeName, THEME } from './theme';
 
 const BRAND_COLORS = THEME.brand;
-
-export const MASCOT_POSES = ['idle', 'question', 'surprise', 'point', 'magnify', 'idea', 'heart', 'sign'] as const;
-export type MascotPose = (typeof MASCOT_POSES)[number];
+export { MASCOT_POSES };
+export type { MascotPose };
 
 export type MascotConfig = {
   mode?: 'svg' | 'png';
   dir?: string; // thư mục trong public/, mặc định 'mascot'
-  signText?: string; // chữ trên biển ở tư thế 'sign'
+  signText?: string; // chữ trên biển ở tư thế 'sign' (chỉ hình giữ chỗ SVG)
+  icons?: boolean; // vẽ thêm biểu tượng cảm xúc cạnh ảnh PNG (mặc định có)
 };
 
-const isPose = (p: unknown): p is MascotPose => typeof p === 'string' && (MASCOT_POSES as readonly string[]).includes(p);
+let staticCache: Set<string> | null = null;
+const staticNames = (): Set<string> => {
+  if (!staticCache) {
+    try {
+      staticCache = new Set(getStaticFiles().map((f) => f.name));
+    } catch {
+      staticCache = new Set();
+    }
+  }
+  return staticCache;
+};
 
 export const Mascot: React.FC<{
   pose?: string;
   poseStartFrame: number;
-  theme: 'light' | 'navy';
+  theme: StackThemeName;
   config?: MascotConfig;
   size?: number;
 }> = ({ pose, poseStartFrame, theme, config, size = 440 }) => {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
-  const p: MascotPose = isPose(pose) ? pose : 'idle';
+  const src = resolveMascotSource(pose, config?.mode, config?.mode === 'png' ? staticNames() : new Set(), config?.dir || 'mascot');
+  const p = src.pose;
   const bob = Math.sin(frame / 11) * 6;
-  const pop = spring({ frame: Math.max(0, frame - poseStartFrame), fps, config: { damping: 12, stiffness: 170 } });
+  const local = Math.max(0, frame - poseStartFrame);
+  const pop = spring({ frame: local, fps, config: { damping: 12, stiffness: 170 } });
   const scale = 0.9 + 0.1 * pop;
+  const icon = mascotIconFor(p, src.source, config?.icons);
 
   const wrap: React.CSSProperties = {
+    position: 'relative',
     width: size,
     height: size,
     transform: `translateY(${bob}px) scale(${scale})`,
     transformOrigin: '50% 100%',
   };
 
-  if (config?.mode === 'png') {
-    return (
-      <div style={wrap}>
-        <Img src={staticFile(`${config.dir || 'mascot'}/${p}.png`)} style={{ width: '100%', height: '100%', objectFit: 'contain' }} />
-      </div>
-    );
-  }
   return (
     <div style={wrap}>
-      <BagSvg pose={p} theme={theme} signText={config?.signText || 'MẸO ECOM'} />
+      {src.source === 'png' && src.file ? (
+        <Img src={staticFile(src.file)} style={{ width: '100%', height: '100%', objectFit: 'contain' }} />
+      ) : (
+        <BagSvg pose={p} theme={theme} signText={config?.signText || 'MẸO ECOM'} />
+      )}
+      {icon ? <EmotionIcon icon={icon} size={size} local={local} fps={fps} /> : null}
     </div>
   );
 };
 
+/** Biểu tượng cảm xúc nhỏ ở góc trên phải linh vật. Nét đen mảnh + 1 màu nhấn (navy / vàng / đỏ tim). */
+const EmotionIcon: React.FC<{ icon: Exclude<MascotIcon, null>; size: number; local: number; fps: number }> = ({ icon, size, local, fps }) => {
+  const s = spring({ frame: local - 3, fps, config: { damping: 10, stiffness: 190 } });
+  const box = size * 0.26;
+  const ink = '#141414';
+  return (
+    <svg
+      viewBox="0 0 100 100"
+      width={box}
+      height={box}
+      style={{ position: 'absolute', top: size * 0.02, right: size * 0.04, transform: `scale(${s})`, transformOrigin: '20% 80%' }}
+    >
+      {icon === 'question' ? (
+        <text x="50" y="82" textAnchor="middle" fontSize="88" fontWeight="700" fill={BRAND_COLORS.navy} fontFamily="Oswald, sans-serif">?</text>
+      ) : null}
+      {icon === 'bang' ? (
+        <text x="50" y="82" textAnchor="middle" fontSize="80" fontWeight="700" fill={BRAND_COLORS.navy} fontFamily="Oswald, sans-serif">!!</text>
+      ) : null}
+      {icon === 'bulb' ? (
+        <>
+          <circle cx="50" cy="44" r="24" fill={BRAND_COLORS.yellow} stroke={ink} strokeWidth="4" />
+          <rect x="40" y="68" width="20" height="12" rx="3" fill={ink} />
+          <path d="M14 30 L6 24 M86 30 L94 24 M50 10 L50 2" stroke={ink} strokeWidth="4" strokeLinecap="round" />
+        </>
+      ) : null}
+      {icon === 'heart' ? (
+        <path d="M50 86 L16 52 C2 36 18 12 38 20 C44 22 48 28 50 32 C52 28 56 22 62 20 C82 12 98 36 84 52 Z" fill="#E5484D" />
+      ) : null}
+      {icon === 'sparkle' ? (
+        <>
+          <path d="M40 18 L46 40 L68 46 L46 52 L40 74 L34 52 L12 46 L34 40 Z" fill={BRAND_COLORS.yellow} stroke={ink} strokeWidth="3" strokeLinejoin="round" />
+          <path d="M78 12 L80 22 L90 24 L80 26 L78 36 L76 26 L66 24 L76 22 Z" fill={ink} />
+        </>
+      ) : null}
+    </svg>
+  );
+};
+
 /** Hình giữ chỗ: túi mua hàng có mặt cười. Tự vẽ, chỉ dùng 4 màu nhận diện + trắng (+ đỏ cho tim). */
-const BagSvg: React.FC<{ pose: MascotPose; theme: 'light' | 'navy'; signText: string }> = ({ pose, theme, signText }) => {
-  const body = theme === 'light' ? BRAND_COLORS.navy : BRAND_COLORS.blue;
-  const handle = theme === 'light' ? BRAND_COLORS.blue : BRAND_COLORS.sky;
+const BagSvg: React.FC<{ pose: MascotPose; theme: StackThemeName; signText: string }> = ({ pose, theme, signText }) => {
+  const onLight = theme !== 'navy';
+  const body = onLight ? BRAND_COLORS.navy : BRAND_COLORS.blue;
+  const handle = onLight ? BRAND_COLORS.blue : BRAND_COLORS.sky;
   const limb = body;
-  const prop = theme === 'light' ? BRAND_COLORS.blue : BRAND_COLORS.yellow;
+  const prop = onLight ? BRAND_COLORS.navy : BRAND_COLORS.yellow;
   const W = 14;
 
   // Tay: [vai, khuỷu/bàn tay]
