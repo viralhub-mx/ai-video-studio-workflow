@@ -69,12 +69,13 @@ test('captionFontSize: câu dài thì chữ nhỏ lại để giữ 1–2 dòng'
   }
 });
 
-test('recedeState: thẻ cũ mờ + thu nhỏ rồi tắt; thẻ mới vào khi thẻ cũ đã mờ quá nửa', () => {
+test('recedeState: thẻ cũ mờ + thu nhỏ rồi tắt; thẻ mới vào khi thẻ cũ đã tắt hẳn', () => {
   assert.deepEqual(recedeState(0), { opacity: 1, scale: 1, y: -0 });
   const half = recedeState(STACK_OUT_FRAMES / 2)!;
   assert.ok(half.opacity < 1 && half.scale < 1 && half.y < 0);
   assert.equal(recedeState(STACK_OUT_FRAMES), null);
-  assert.ok(recedeState(STACK_IN_DELAY)!.opacity <= 0.5);
+  // thẻ mới chỉ bắt đầu vào khi thẻ cũ đã tắt hẳn
+  assert.equal(recedeState(STACK_IN_DELAY), null);
 });
 
 test('lineStart: theo mốc câu, thiếu câu thì theo tỉ lệ cảnh', () => {

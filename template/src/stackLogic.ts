@@ -13,7 +13,7 @@ export const SAFE_TOP = 200;
 export const SAFE_BOTTOM = Math.round(FRAME_H * (1 - 0.18)); // 1574
 
 export const ZONES = {
-  series: { top: 206 },
+  series: { top: 214 },
   /** TRÊN (~40%): thẻ xếp chồng. */
   cards: { top: 252, bottom: 990 },
   /** GIỮA: phụ đề 1–2 dòng. */
@@ -93,8 +93,8 @@ export const cleanWord = (w: string): string => w.replace(/[.,!?:;()—"“”«
 // ---------------------------------------------------------------------------
 // Ngăn xếp thẻ: thẻ mới trượt vào, thẻ cũ mờ + thu nhỏ rồi tắt
 // ---------------------------------------------------------------------------
-export const STACK_OUT_FRAMES = 8; // thẻ cũ mờ/thu nhỏ trong 8 khung
-export const STACK_IN_DELAY = 4; // thẻ mới vào trễ 4 khung (lúc thẻ cũ đã mờ quá nửa → không 2 lớp chữ rõ cùng lúc)
+export const STACK_OUT_FRAMES = 5; // thẻ cũ mờ/thu nhỏ trong 5 khung
+export const STACK_IN_DELAY = 5; // thẻ mới vào khi thẻ cũ đã tắt hẳn → không bao giờ có 2 lớp chữ
 
 /** Trạng thái thẻ cũ khi cảnh mới bắt đầu `local` khung: null = đã tắt. */
 export const recedeState = (local: number): { opacity: number; scale: number; y: number } | null => {
