@@ -15,6 +15,8 @@ import {
   resolveMascotSource,
   typedText,
   zonesAreValid,
+  signFontSizes,
+  DEFAULT_SIGN_BOX,
   STACK_IN_DELAY,
   STACK_OUT_FRAMES,
 } from './stackLogic.ts';
@@ -121,4 +123,14 @@ test('bố cục 3 tầng: không chồng nhau, trong vùng an toàn, thẻ ~40%
   assert.ok(zonesAreValid());
   const cardShare = (ZONES.cards.bottom - ZONES.cards.top) / 1920;
   assert.ok(cardShare > 0.35 && cardShare < 0.45, String(cardShare));
+});
+
+test('chữ trên biển: vừa khung, từ khoá ngắn thì to hơn', () => {
+  const w = 370 * DEFAULT_SIGN_BOX[2];
+  const h = 370 * DEFAULT_SIGN_BOX[3];
+  const [a, b] = signFontSizes(['BÌNH LUẬN', 'BẢNG'], w, h);
+  assert.ok(b > a);
+  assert.ok((a + b) * 1.05 <= h + 1);
+  assert.ok(Array.from('BÌNH LUẬN').length * a * 0.5 <= w + 1);
+  assert.deepEqual(signFontSizes([], w, h), []);
 });

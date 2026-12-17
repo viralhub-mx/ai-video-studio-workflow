@@ -1,6 +1,12 @@
 # Linh vật (mascot) — chỗ đặt bộ ảnh chính thức
 
-Hiện **chưa có hình chính thức**; khuôn "stack" tự vẽ hình giữ chỗ bằng SVG (túi mua hàng màu kênh, `src/Mascot.tsx`).
+Bộ hiện tại: **Cú giáo sư Ecom** (Sếp chọn 17/12/2026) — 8 PNG nền trong suốt 1024×1024 trong thư mục này.
+- Nguồn: ảnh do AI tạo bằng `gpt-image-2.6-sunburst` qua 9router, ngày 2026-12-17; đã phóng 2,1 lần nên nét hơi mềm,
+  có thể được thay bằng bản nét hơn **cùng tên file** (không cần sửa kịch bản).
+- Bộ này đã vẽ sẵn biểu tượng cảm xúc (?, !!, bóng đèn, tim) → kịch bản đặt `"icons": false`.
+- `idle` cầm thùng hàng có khiên dấu tích (hợp câu mở); `sign` cầm **biển trống** → ghi chữ bằng `"signText"` (vd. `"BÌNH LUẬN\nBẢNG"`),
+  vùng biển mặc định `[0.31, 0.575, 0.38, 0.235]` (x, y, rộng, cao theo tỉ lệ ảnh), đổi bằng `"signBox"` nếu thay bộ ảnh khác.
+- Không có PNG (hoặc `"mode": "svg"`) → khuôn tự vẽ hình giữ chỗ bằng SVG (túi mua hàng màu kênh, `src/Mascot.tsx`).
 
 Khi có bộ ảnh: đặt PNG nền trong suốt, cùng khung (khuyên dùng vuông 1024×1024, nhân vật đứng giữa, chân chạm đáy),
 đặt tên đúng tư thế, rồi thêm vào kịch bản: `"mascot": {"mode": "png"}`.

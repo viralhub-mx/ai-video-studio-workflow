@@ -12,7 +12,7 @@
  */
 import React from 'react';
 import { Img, getStaticFiles, spring, staticFile, useCurrentFrame, useVideoConfig } from 'remotion';
-import { MASCOT_POSES, MascotIcon, MascotPose, mascotIconFor, resolveMascotSource } from './stackLogic';
+import { DEFAULT_SIGN_BOX, MASCOT_POSES, MascotIcon, MascotPose, mascotIconFor, resolveMascotSource, signFontSizes } from './stackLogic';
 import { StackThemeName, THEME } from './theme';
 
 const BRAND_COLORS = THEME.brand;
@@ -22,8 +22,9 @@ export type { MascotPose };
 export type MascotConfig = {
   mode?: 'svg' | 'png';
   dir?: string; // thư mục trong public/, mặc định 'mascot'
-  signText?: string; // chữ trên biển ở tư thế 'sign' (chỉ hình giữ chỗ SVG)
-  icons?: boolean; // vẽ thêm biểu tượng cảm xúc cạnh ảnh PNG (mặc định có)
+  signText?: string; // chữ trên biển ở tư thế 'sign' ('\n' để xuống dòng); PNG: ghi lên biển trống trong ảnh
+  signBox?: [number, number, number, number]; // vùng biển trống trong ảnh PNG, tỉ lệ 0..1 [x, y, rộng, cao]
+  icons?: boolean; // vẽ thêm biểu tượng cảm xúc cạnh ảnh PNG (mặc định có; bộ PNG đã vẽ sẵn thì đặt false)
 };
 
 let staticCache: Set<string> | null = null;
@@ -66,11 +67,36 @@ export const Mascot: React.FC<{
   return (
     <div style={wrap}>
       {src.source === 'png' && src.file ? (
-        <Img src={staticFile(src.file)} style={{ width: '100%', height: '100%', objectFit: 'contain' }} />
+        <>
+          <Img src={staticFile(src.file)} style={{ width: '100%', height: '100%', objectFit: 'contain' }} />
+          {p === 'sign' && config?.signText ? <SignText text={config.signText} box={config.signBox || DEFAULT_SIGN_BOX} size={size} /> : null}
+        </>
       ) : (
         <BagSvg pose={p} theme={theme} signText={config?.signText || 'MẸO ECOM'} />
       )}
       {icon ? <EmotionIcon icon={icon} size={size} local={local} fps={fps} /> : null}
+    </div>
+  );
+};
+
+/** Chữ ghi lên biển trống của ảnh PNG (tư thế 'sign'): dòng cuối là từ khoá, to nhất, màu navy. */
+const SignText: React.FC<{ text: string; box: [number, number, number, number]; size: number }> = ({ text, box, size }) => {
+  const [x, y, w, h] = box.map((v) => v * size);
+  const lines = text.split('\n');
+  const fs = signFontSizes(lines, w, h);
+  return (
+    <div
+      style={{
+        position: 'absolute', left: x, top: y, width: w, height: h, display: 'flex', flexDirection: 'column',
+        alignItems: 'center', justifyContent: 'center', fontFamily: THEME.headingFontFamily, fontWeight: THEME.headingFontWeight,
+        color: BRAND_COLORS.navy, lineHeight: 1.05, textAlign: 'center',
+      }}
+    >
+      {lines.map((l, i) => (
+        <div key={i} style={{ fontSize: fs[i], whiteSpace: 'nowrap' }}>
+          {l}
+        </div>
+      ))}
     </div>
   );
 };

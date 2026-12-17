@@ -175,3 +175,22 @@ export const mascotIconFor = (pose: MascotPose, source: 'svg' | 'png', icons: bo
 // Thẻ quà: dòng nào rõ, dòng nào mờ
 // ---------------------------------------------------------------------------
 export const giftRowBlur = (rowIdx: number, visible: number): number => (rowIdx < visible ? 0 : Math.min(7, 4 + (rowIdx - visible)));
+
+// ---------------------------------------------------------------------------
+// Chữ trên biển của tư thế 'sign' (ảnh PNG có biển trống)
+// ---------------------------------------------------------------------------
+/** Vùng biển trống mặc định trong ảnh linh vật (tỉ lệ 0..1 theo khung ảnh): [x, y, rộng, cao]. Đo trên bộ Cú giáo sư 1024×1024. */
+export const DEFAULT_SIGN_BOX: [number, number, number, number] = [0.31, 0.575, 0.38, 0.235];
+
+/**
+ * Cỡ chữ cho từng dòng chữ trên biển (px), vừa khung rộng `boxW` × cao `boxH`.
+ * Dòng ngắn nhất (từ khoá) được to nhất; chữ Oswald đậm rộng trung bình ~0,5 cỡ chữ, giãn dòng 1,05.
+ */
+export const signFontSizes = (lines: string[], boxW: number, boxH: number): number[] => {
+  const ls = lines.filter((l) => l.length > 0);
+  if (!ls.length) return [];
+  const byWidth = ls.map((l) => boxW / (Math.max(1, Array.from(l).length) * 0.5));
+  const total = byWidth.reduce((a, b) => a + b, 0) * 1.05;
+  const k = total > boxH ? boxH / total : 1;
+  return byWidth.map((f) => Math.floor(f * k));
+};
