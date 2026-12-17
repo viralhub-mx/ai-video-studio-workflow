@@ -313,7 +313,7 @@ const Gift: React.FC<{ ctx: Ctx }> = ({ ctx }) => {
   const btnF = at(ctx, d.buttonAt ?? 0, 0.5);
   const btn = sp(frame - btnF - 8, fps, 11, 170);
   return (
-    <div style={{ ...cardStyle(P, { width: CARD_W, overflow: 'hidden', position: 'relative' }) }}>
+    <div style={{ ...cardStyle(P, { width: CARD_W, overflow: 'hidden', position: 'relative', maxHeight: ZONES.cards.bottom - ZONES.cards.top }) }}>
       <div style={{ background: P.accent, color: '#FFFFFF', padding: '16px 26px', display: 'flex', alignItems: 'center', gap: 14 }}>
         <Star size={38} />
         <div style={{ ...H, fontSize: 40, letterSpacing: 0.5 }}>{d.title}</div>
