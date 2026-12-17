@@ -6,7 +6,8 @@
   "scripts": {
     "studio": "remotion studio",
     "build": "remotion bundle",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "test": "node --test src/*.test.ts"
   },
   "dependencies": {
     "@remotion/cli": "4.0.550",
