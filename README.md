@@ -178,6 +178,17 @@ python pipeline/run_batch.py --input examples/sample_episode.json
 python pipeline/transcribe_words.py path/to/voice.mp3 workspace/01_drafts/whisper_words.json --model small
 ```
 
+### Khuôn "stack" (reel 3 tầng: thẻ xếp chồng · phụ đề giữa · linh vật)
+Đặt `"style": "stack"` trong kịch bản. Bố cục cố định, không cắt cảnh: trên ~40% là thẻ (thẻ mới trượt vào, thẻ cũ mờ/thu nhỏ),
+giữa là phụ đề 1–2 dòng sáng theo nhịp đọc, dưới là linh vật đổi tư thế theo `pose` của từng câu.
+- `"theme": "cream"` (nền kem #F1EEE7 lưới mờ, chữ đen, navy là màu nhấn duy nhất; vàng chỉ làm nền bút dạ/VS/sao), `"light"`, `"navy"`.
+- Layout cảnh: `compare_count` (2 vế + VS, số tự đếm, số kiểu Việt `+34,75%`), `teaser` (gợi tò mò, ô 01..0N),
+  `list_card` (số lớn + tiêu đề + pill + khung ảnh chụp thật; chưa có ảnh → ô "TODO ảnh chụp thật"),
+  `gift` (thẻ quà: vài dòng đầu rõ, phần dưới mờ, nút "BẢN FULL Ở BÌNH LUẬN"),
+  `cta_type` (ô nhập gõ từ khoá có con trỏ, câu hỏi + tim đếm số, pill "+ THEO DÕI"). Trường dữ liệu: đầu file `template/src/StackTemplate.tsx`.
+- Linh vật: `"mascot": {"mode": "png"}` đọc `template/public/mascot/<tư thế>.png` (xem README ở đó); thiếu tư thế nào thì dùng hình giữ chỗ SVG.
+- Kiểm khuôn: `npm --prefix template run typecheck && npm --prefix template test`.
+
 ### Bước 3 · Cá nhân hóa theo kênh của bạn (Khuyên dùng với Trợ lý AI)
 Mở thư mục này trong một trợ lý AI (Antigravity, Cursor, Claude Code...), chỉ cần nhắn đúng 1 câu:
 
