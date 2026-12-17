@@ -126,8 +126,8 @@ test('bố cục 3 tầng: không chồng nhau, trong vùng an toàn, thẻ ~40%
 });
 
 test('chữ trên biển: vừa khung, từ khoá ngắn thì to hơn', () => {
-  const w = 370 * DEFAULT_SIGN_BOX[2];
-  const h = 370 * DEFAULT_SIGN_BOX[3];
+  const w = 420 * DEFAULT_SIGN_BOX[2];
+  const h = 420 * DEFAULT_SIGN_BOX[3];
   const [a, b] = signFontSizes(['BÌNH LUẬN', 'BẢNG'], w, h);
   assert.ok(b > a);
   assert.ok((a + b) * 1.05 <= h + 1);

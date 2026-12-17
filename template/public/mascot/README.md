@@ -5,7 +5,7 @@ Bộ hiện tại: **Cú giáo sư Ecom** (Sếp chọn 17/12/2026) — 8 PNG n�
   có thể được thay bằng bản nét hơn **cùng tên file** (không cần sửa kịch bản).
 - Bộ này đã vẽ sẵn biểu tượng cảm xúc (?, !!, bóng đèn, tim) → kịch bản đặt `"icons": false`.
 - `idle` cầm thùng hàng có khiên dấu tích (hợp câu mở); `sign` cầm **biển trống** → ghi chữ bằng `"signText"` (vd. `"BÌNH LUẬN\nBẢNG"`),
-  vùng biển mặc định `[0.31, 0.575, 0.38, 0.235]` (x, y, rộng, cao theo tỉ lệ ảnh), đổi bằng `"signBox"` nếu thay bộ ảnh khác.
+  vùng biển mặc định `[0.33, 0.59, 0.34, 0.205]` (x, y, rộng, cao theo tỉ lệ ảnh), đổi bằng `"signBox"` nếu thay bộ ảnh khác.
 - Không có PNG (hoặc `"mode": "svg"`) → khuôn tự vẽ hình giữ chỗ bằng SVG (túi mua hàng màu kênh, `src/Mascot.tsx`).
 
 Khi có bộ ảnh: đặt PNG nền trong suốt, cùng khung (khuyên dùng vuông 1024×1024, nhân vật đứng giữa, chân chạm đáy),

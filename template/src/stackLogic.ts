@@ -15,11 +15,11 @@ export const SAFE_BOTTOM = Math.round(FRAME_H * (1 - 0.18)); // 1574
 export const ZONES = {
   series: { top: 206 },
   /** TRÊN (~40%): thẻ xếp chồng. */
-  cards: { top: 252, bottom: 1000 },
+  cards: { top: 252, bottom: 990 },
   /** GIỮA: phụ đề 1–2 dòng. */
-  caption: { top: 1010, bottom: 1190 },
+  caption: { top: 994, bottom: 1150 },
   /** DƯỚI (~35% kể cả vùng đáy của nền tảng): linh vật, nằm trọn trên vùng an toàn đáy. */
-  mascot: { top: 1196, size: 370 },
+  mascot: { top: 1152, size: 420 },
 } as const;
 
 export const CARD_LEFT = 54;
@@ -180,7 +180,7 @@ export const giftRowBlur = (rowIdx: number, visible: number): number => (rowIdx 
 // Chữ trên biển của tư thế 'sign' (ảnh PNG có biển trống)
 // ---------------------------------------------------------------------------
 /** Vùng biển trống mặc định trong ảnh linh vật (tỉ lệ 0..1 theo khung ảnh): [x, y, rộng, cao]. Đo trên bộ Cú giáo sư 1024×1024. */
-export const DEFAULT_SIGN_BOX: [number, number, number, number] = [0.31, 0.575, 0.38, 0.235];
+export const DEFAULT_SIGN_BOX: [number, number, number, number] = [0.33, 0.59, 0.34, 0.205];
 
 /**
  * Cỡ chữ cho từng dòng chữ trên biển (px), vừa khung rộng `boxW` × cao `boxH`.
